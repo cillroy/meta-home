@@ -50,6 +50,10 @@ type Server struct {
 	now            func() time.Time
 	upgraderClient *http.Client
 	diagnostics    *providerDiagnostics
+	autoUpdateKick chan struct{}
+	autoUpdateMu   sync.Mutex
+	autoFailedFor  string
+	autoFailedAt   time.Time
 }
 
 func NewServer(cfg ServerConfig) *Server {
@@ -72,6 +76,7 @@ func NewServer(cfg ServerConfig) *Server {
 				return errors.New("upgrader redirect refused")
 			},
 		},
+		autoUpdateKick: make(chan struct{}, 1),
 	}
 	s.diagnostics = newProviderDiagnostics(providerDiagnosticLimit, func() time.Time { return s.now() })
 	if sink, ok := cfg.Adapter.(diagnosticSink); ok {

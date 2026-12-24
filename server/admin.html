@@ -209,7 +209,7 @@
       margin: 1.15rem 0 0;
       font-weight: 500;
     }
-    #status[data-tone="alert"], #release-status[data-tone="alert"], #default-echo-status[data-tone="alert"], #unlock-code-status[data-tone="alert"] { color: var(--error); }
+    #status[data-tone="alert"], #release-status[data-tone="alert"], #default-echo-status[data-tone="alert"], #unlock-code-status[data-tone="alert"], #auto-update-status[data-tone="alert"] { color: var(--error); }
     #editor[hidden], [hidden] { display: none !important; }
     .panel {
       padding: 1.2rem 1.25rem 1.3rem;
@@ -616,6 +616,21 @@
       white-space: nowrap;
     }
     #releases .toolbar-primary { margin-top: 0.85rem; }
+    .auto-update {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.55rem;
+      margin-top: 0.95rem;
+    }
+    .auto-update input {
+      width: 1.05rem;
+      height: 1.05rem;
+      margin: 0.18rem 0 0;
+      accent-color: var(--accent);
+      flex: 0 0 auto;
+    }
+    .auto-update span { font-weight: 500; }
+    #auto-update-status { margin-top: 0.4rem; }
     .catalog-bar {
       display: flex;
       align-items: flex-end;
@@ -1010,6 +1025,11 @@
             </button>
           </div>
           <p id="release-status" class="hint" role="status"></p>
+          <label class="auto-update" for="auto-update">
+            <input id="auto-update" type="checkbox">
+            <span>Install newer server builds automatically</span>
+          </label>
+          <p id="auto-update-status" class="hint" role="status">Automatic updates stay off until you turn them on. The private upgrader must be running.</p>
           <button id="show-other-builds" class="text-button" type="button" hidden aria-expanded="false" aria-controls="release-choice">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg>
             <span class="btn-label">Show previous builds</span>

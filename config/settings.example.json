@@ -1,5 +1,6 @@
 {
   "version": 1,
   "defaultDeviceId": "",
-  "unlockVoiceCode": ""
+  "unlockVoiceCode": "",
+  "autoUpdate": false
 }

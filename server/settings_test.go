@@ -9,8 +9,19 @@ import (
 
 func TestLoadSettingsMissingFileIsEmpty(t *testing.T) {
 	settings, err := LoadSettings(filepath.Join(t.TempDir(), "settings.json"))
-	if err != nil || settings.Version != 1 || settings.DefaultDeviceID != "" {
+	if err != nil || settings.Version != 1 || settings.DefaultDeviceID != "" || settings.AutoUpdate {
 		t.Fatalf("got %+v %v", settings, err)
+	}
+}
+
+func TestParseSettingsAcceptsAutoUpdate(t *testing.T) {
+	settings, err := ParseSettings([]byte(`{"version":1,"autoUpdate":true}`))
+	if err != nil || !settings.AutoUpdate {
+		t.Fatalf("got %+v %v", settings, err)
+	}
+	settings, err = ParseSettings([]byte(`{"version":1}`))
+	if err != nil || settings.AutoUpdate {
+		t.Fatalf("missing autoUpdate should stay off: %+v %v", settings, err)
 	}
 }
 

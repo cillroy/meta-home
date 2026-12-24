@@ -807,6 +807,8 @@
   const updateBannerInstall = document.getElementById("update-banner-install");
   const updateBannerSettings = document.getElementById("update-banner-settings");
   const settingsTab = document.getElementById("settings-tab");
+  const autoUpdate = document.getElementById("auto-update");
+  const autoUpdateStatus = document.getElementById("auto-update-status");
   const installModal = document.getElementById("install-modal");
   const installCard = document.getElementById("install-card");
   const installTitle = document.getElementById("install-modal-title");
@@ -887,7 +889,7 @@
     installButton.disabled = disabled;
   }
 
-  function setUpdateBanner(available, latest = "", installing = false) {
+  function setUpdateBanner(available, latest = "", installing = false, auto = false) {
     const show = Boolean(available || installing);
     updateBanner.hidden = !show;
     if (available) settingsTab.dataset.update = "true";
@@ -897,6 +899,11 @@
         ? `Installing server build ${latest}.`
         : "Installing the new server build.";
       updateBannerInstall.hidden = true;
+    } else if (available && auto) {
+      updateBannerText.textContent = `Server build ${latest} will install automatically.`;
+      updateBannerInstall.hidden = false;
+      updateBannerInstall.dataset.version = latest;
+      setButtonLabel(updateBannerInstall, `Update to ${latest}`);
     } else if (available) {
       updateBannerText.textContent = `Server build ${latest} is ready to install.`;
       updateBannerInstall.hidden = false;
@@ -972,12 +979,34 @@
     return candidate !== null && running !== null && candidate < running;
   }
 
+  function setAutoUpdateStatus(message, tone = "") {
+    if (!autoUpdateStatus) return;
+    autoUpdateStatus.textContent = message;
+    if (tone) autoUpdateStatus.dataset.tone = tone;
+    else delete autoUpdateStatus.dataset.tone;
+  }
+
+  function renderAutoUpdate(body) {
+    if (!autoUpdate) return;
+    autoUpdate.checked = body.autoUpdate === true;
+    if (!body.enabled) {
+      setAutoUpdateStatus("Automatic updates stay saved here. They start after remote install is set up on this host.");
+      return;
+    }
+    if (body.autoUpdate === true) {
+      setAutoUpdateStatus("Newer published builds install automatically. Meta Home and alexaproxy restart together.");
+      return;
+    }
+    setAutoUpdateStatus("Automatic updates stay off until you turn them on.");
+  }
+
   function render(body) {
     const previous = releaseSelect.value;
     releaseSelect.replaceChildren();
     installLatest.hidden = true;
     installLatest.parentElement.hidden = true;
     showOther.hidden = true;
+    renderAutoUpdate(body);
     if (!body.enabled) {
       choice.hidden = true;
       otherOpen = false;
@@ -990,7 +1019,7 @@
     const job = body.job || {};
     const installing = job.status === "installing";
     const updateAvailable = !installing && newerThan(latest, current);
-    setUpdateBanner(updateAvailable, installing ? String(job.version || latest) : latest, installing);
+    setUpdateBanner(updateAvailable, installing ? String(job.version || latest) : latest, installing, body.autoUpdate === true);
     if (installing) {
       setRelease(job.message || `Installing build ${job.version}. This page will reload when it is ready.`);
     } else if (job.status === "failed") {
@@ -1164,6 +1193,33 @@
     setRelease("Checking for a newer build…");
     load().catch(error => setRelease(error.message, "alert"));
   });
+  if (autoUpdate) {
+    autoUpdate.addEventListener("change", async () => {
+      const enabled = autoUpdate.checked;
+      autoUpdate.disabled = true;
+      setAutoUpdateStatus(enabled ? "Turning automatic updates on…" : "Turning automatic updates off…");
+      try {
+        const response = await fetch("/v1/admin/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ autoUpdate: enabled }),
+        });
+        if (!response.ok) throw new Error(await responseError(response));
+        const body = await response.json();
+        autoUpdate.checked = body.autoUpdate === true;
+        try {
+          await load();
+        } catch (error) {
+          setAutoUpdateStatus(error.message || "Automatic updates were saved. Reload this page to refresh the build list.", "alert");
+        }
+      } catch (error) {
+        autoUpdate.checked = !enabled;
+        setAutoUpdateStatus(error.message || "Automatic updates could not be saved.", "alert");
+      } finally {
+        autoUpdate.disabled = false;
+      }
+    });
+  }
   setRelease("Checking for a newer build…");
   load().catch(error => setRelease(error.message, "alert"));
 })();

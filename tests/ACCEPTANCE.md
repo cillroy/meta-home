@@ -36,6 +36,8 @@ Evidence for checked items is summarized in [Evidence Log](#evidence-log) at the
 - [x] Alexa smart-home devices and groups are not represented as discoverable; current alexaproxy documents Echo discovery only.
 - [ ] `/admin` can save a household default Echo, and `GET /v1/devices` returns that opaque ID without serial numbers.
 - [ ] `/admin` can save a four-digit Alexa unlock voice code, `GET /v1/admin/settings` reports only whether a code is saved, and Android endpoints never return that code.
+- [ ] `/admin` settings can turn automatic server updates on or off, the setting persists in host `config/settings.json`, and Android endpoints never return that setting.
+- [ ] When automatic updates are on and the private upgrader is running, a newer shared numeric build is installed through that upgrader. The setting stays off until an administrator enables it.
 - [x] A confirmed unlock sends the catalog unlock text together with the stored voice code as digit words in one provider command, then reads Alexa's spoken reply. A missing code, a remaining voice-code prompt, or a lock that is not responding fails closed and is not reported as success. A rate-limited combined command may be retried; a rate-limited history read may be retried with a longer pause; a validation rejection is not retried. Evidence E18 covers the live glasses unlock. Fail-closed and retry cases are covered by the server unlock tests.
 - [ ] Android uses the household default Echo when the phone has no saved selection, and a phone selection still overrides that default.
 - [ ] Android displays online Echo speakers, allows selection, and retains the selection after refresh.

@@ -213,7 +213,7 @@ POST /v1/actions/execute
 
 `GET /v1/actions` returns enabled action IDs, descriptions, and accepted spoken phrases. The Android app uses that server catalog for phrase matching; fixed provider targets remain server-side in `config/actions.json`.
 
-The operator editor is served by `meta-home` at `/admin`. Its authenticated API validates and atomically persists the catalog to the host-mounted configuration file, then swaps the live catalog without restarting the service. The same administrator identity can save a household default Echo and the Alexa unlock voice code to `config/settings.json`. The admin API reports only whether that code is saved. Management accepts a verified Cloudflare Access user token whose `email` claim matches `META_HOME_ADMIN_EMAIL` and rejects service tokens. Ordinary client endpoints retain their service-token allow-list. Android can read the default Echo ID and cannot write household settings or read the unlock voice code. After a confirmed unlock, Meta Home sends the catalog unlock text together with the stored code as digit words in one alexaproxy `/command`, then reads the Echo reply from `/history`. A rate-limited combined command is retried; a rate-limited history read is retried with a longer pause; a remaining voice-code prompt, a lock that is not responding, or any other provider rejection fails closed. `/admin` can show a short redacted list of recent provider command and history results and copy that list. This editor manages explicit actions and Echo speakers; it does not discover Alexa smart-home inventory.
+The operator editor is served by `meta-home` at `/admin`. Its authenticated API validates and atomically persists the catalog to the host-mounted configuration file, then swaps the live catalog without restarting the service. The same administrator identity can save a household default Echo, the Alexa unlock voice code, and whether newer server builds install automatically to `config/settings.json`. The admin API reports only whether that code is saved. Management accepts a verified Cloudflare Access user token whose `email` claim matches `META_HOME_ADMIN_EMAIL` and rejects service tokens. Ordinary client endpoints retain their service-token allow-list. Android can read the default Echo ID and cannot write household settings or read the unlock voice code. After a confirmed unlock, Meta Home sends the catalog unlock text together with the stored code as digit words in one alexaproxy `/command`, then reads the Echo reply from `/history`. A rate-limited combined command is retried; a rate-limited history read is retried with a longer pause; a remaining voice-code prompt, a lock that is not responding, or any other provider rejection fails closed. `/admin` can show a short redacted list of recent provider command and history results and copy that list. This editor manages explicit actions and Echo speakers; it does not discover Alexa smart-home inventory.
 
 `contracts/openapi.yaml`, once present, is authoritative for the Android/backend contract.
 
@@ -307,7 +307,7 @@ Opt-in Compose profile. It is not started by a normal `docker compose up`.
 Responsibilities:
 
 - list numeric build tags published for both `meta-home` and `meta-home-alexaproxy`;
-- pull and recreate those two services when the administrator asks;
+- pull and recreate those two services when the administrator asks, or when `/admin` settings have automatic updates turned on and a newer shared build is published;
 - restore the previous containers if Meta Home does not become healthy;
 - remove older local image tags for Meta Home, alexaproxy, and itself, leaving the tags the running containers use;
 - record the installed build in the host's private environment file.
@@ -318,7 +318,7 @@ Rules:
 - no direct public Cloudflare route;
 - the only service that mounts the Docker socket;
 - the only service that holds the registry pull identity;
-- meta-home calls it only after the administrator email check, and only at `http://upgrader:8080`;
+- meta-home calls it only at `http://upgrader:8080`, after the administrator email check for an interactive install, or from the automatic-update loop after that setting is saved;
 - does not update `cloudflared`;
 - does not replace the `alexaproxy-state` volume.
 
@@ -587,7 +587,7 @@ Detailed policy belongs in `SECURITY.md`.
 Desired routine deployment from `/admin`, once the upgrader profile is running:
 
 ```text
-administrator selects a shared numeric build, or the newest one
+administrator selects a shared numeric build, the newest one, or turns on automatic updates
      |
 upgrader pulls meta-home and alexaproxy
      |

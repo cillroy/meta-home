@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -34,6 +35,7 @@ func (s *Server) handleAdminReleases(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]any{
 				"enabled":        false,
 				"currentVersion": s.cfg.Version,
+				"autoUpdate":     s.currentSettings().AutoUpdate,
 			})
 			return
 		}
@@ -77,15 +79,36 @@ func validReleaseVersion(version string) bool {
 }
 
 func (s *Server) proxyUpgrader(w http.ResponseWriter, r *http.Request, body []byte) {
+	status, payload, err := s.upgraderRequest(r.Context(), r.Method, body)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "", "upgrader_unavailable", "Remote update is unavailable.")
+		return
+	}
+	if r.Method == http.MethodGet && status == http.StatusOK {
+		var decoded map[string]any
+		if json.Unmarshal(payload, &decoded) == nil {
+			decoded["enabled"] = true
+			decoded["currentVersion"] = s.cfg.Version
+			decoded["autoUpdate"] = s.currentSettings().AutoUpdate
+			writeJSON(w, http.StatusOK, decoded)
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_, _ = w.Write(payload)
+}
+
+func (s *Server) upgraderRequest(ctx context.Context, method string, body []byte) (int, []byte, error) {
 	endpoint := strings.TrimRight(strings.TrimSpace(s.cfg.UpgraderURL), "/") + "/v1/releases"
 	var reader io.Reader
 	if body != nil {
 		reader = bytes.NewReader(body)
 	}
-	req, err := http.NewRequestWithContext(r.Context(), r.Method, endpoint, reader)
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, reader)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "", "upgrader_unavailable", "Remote update is unavailable.")
-		return
+		return 0, nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+s.cfg.UpgraderToken)
 	if body != nil {
@@ -94,26 +117,12 @@ func (s *Server) proxyUpgrader(w http.ResponseWriter, r *http.Request, body []by
 	resp, err := s.upgraderClient.Do(req)
 	if err != nil {
 		slog.Error("upgrader request failed", "err", err)
-		writeError(w, http.StatusBadGateway, "", "upgrader_unavailable", "Remote update is unavailable.")
-		return
+		return 0, nil, err
 	}
 	defer resp.Body.Close()
 	payload, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "", "upgrader_unavailable", "Remote update is unavailable.")
-		return
+		return 0, nil, err
 	}
-	if r.Method == http.MethodGet && resp.StatusCode == http.StatusOK {
-		var decoded map[string]any
-		if json.Unmarshal(payload, &decoded) == nil {
-			decoded["enabled"] = true
-			decoded["currentVersion"] = s.cfg.Version
-			writeJSON(w, http.StatusOK, decoded)
-			return
-		}
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(resp.StatusCode)
-	_, _ = w.Write(payload)
+	return resp.StatusCode, payload, nil
 }

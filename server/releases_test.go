@@ -14,7 +14,7 @@ func TestAdminReleasesStayOffUntilTheUpgraderIsConfigured(t *testing.T) {
 	request.Header.Set("Cf-Access-Jwt-Assertion", identityToken)
 	recorder := httptest.NewRecorder()
 	srv.Routes().ServeHTTP(recorder, request)
-	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"enabled":false`) || !strings.Contains(recorder.Body.String(), `"currentVersion":"test"`) {
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"enabled":false`) || !strings.Contains(recorder.Body.String(), `"currentVersion":"test"`) || !strings.Contains(recorder.Body.String(), `"autoUpdate":false`) {
 		t.Fatalf("disabled releases = %d %s", recorder.Code, recorder.Body)
 	}
 
@@ -71,7 +71,7 @@ func TestAdminReleasesProxyOnlyForTheAdministrator(t *testing.T) {
 	request.Header.Set("Cf-Access-Jwt-Assertion", identityToken)
 	recorder = httptest.NewRecorder()
 	srv.Routes().ServeHTTP(recorder, request)
-	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"enabled":true`) || !strings.Contains(recorder.Body.String(), `"currentVersion":"test"`) || !strings.Contains(recorder.Body.String(), `"latest":"9"`) {
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"enabled":true`) || !strings.Contains(recorder.Body.String(), `"currentVersion":"test"`) || !strings.Contains(recorder.Body.String(), `"latest":"9"`) || !strings.Contains(recorder.Body.String(), `"autoUpdate":false`) {
 		t.Fatalf("releases = %d %s", recorder.Code, recorder.Body)
 	}
 	if gotAuth != "Bearer shared-secret" {

@@ -97,6 +97,10 @@ func main() {
 		MaxHeaderBytes:    16 << 10,
 	}
 
+	autoCtx, stopAuto := context.WithCancel(context.Background())
+	defer stopAuto()
+	srv.StartAutoUpdate(autoCtx)
+
 	go func() {
 		logger.Info("meta-home listening", "addr", addr, "actions", len(catalog.Actions), "version", env("META_HOME_VERSION", "dev"))
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -108,6 +112,7 @@ func main() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	<-stop
+	stopAuto()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = httpServer.Shutdown(ctx)

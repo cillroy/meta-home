@@ -20,6 +20,7 @@ type Settings struct {
 	Version         int    `json:"version"`
 	DefaultDeviceID string `json:"defaultDeviceId,omitempty"`
 	UnlockVoiceCode string `json:"unlockVoiceCode,omitempty"`
+	AutoUpdate      bool   `json:"autoUpdate"`
 }
 
 func emptySettings() Settings {

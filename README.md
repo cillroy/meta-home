@@ -179,7 +179,7 @@ linux/arm64
 Security requirements:
 
 - Registry credentials never enter Git, container images, pipeline artifacts, Compose files, or normal logs.
-- `/admin` cannot change the registry host or credentials; it only installs allow-listed numeric tags from the preconfigured source. A healthy install then removes older local copies of those images.
+- `/admin` cannot change the registry host or credentials; it only installs allow-listed numeric tags from the preconfigured source. Settings can turn on automatic installs of the newest shared build. A healthy install then removes older local copies of those images.
 
 ---
 
@@ -262,7 +262,7 @@ Unknown or ambiguous actions fail closed.
 
 The host-side `config/actions.json` is the source of truth for approved actions, spoken phrases, and fixed Alexa mappings. The Android app receives only enabled action IDs, descriptions, and phrases; provider targets stay on the server.
 
-Open `https://<your-Meta-Home-host>/admin` to use the visual builder for fixed on/off actions or import/export the catalog JSON in the advanced editor. The same page sets the household default Echo, stores the Alexa unlock voice code on the server, shows the running build, and lists recent redacted provider diagnostics that can be copied. A saved code appears as a mask in that field, and the phone never receives the digits. After the one-time upgrader setup in `docs/DOCKER_DEPLOYMENT.md`, it can install a published build or the newest shared build without a command line. Set `META_HOME_ADMIN_EMAIL` in the deployment host's private `.env` to the administrator's email address, and make sure Cloudflare Access permits that browser identity to reach the application. The page and admin API accept a verified Access user token for that email and reject every other identity, including service tokens.
+Open `https://<your-Meta-Home-host>/admin` to use the visual builder for fixed on/off actions or import/export the catalog JSON in the advanced editor. The same page sets the household default Echo, stores the Alexa unlock voice code on the server, shows the running build, and lists recent redacted provider diagnostics that can be copied. A saved code appears as a mask in that field, and the phone never receives the digits. After the one-time upgrader setup in `docs/DOCKER_DEPLOYMENT.md`, it can install a published build or the newest shared build without a command line. Settings can also turn on automatic installs of newer published builds. That setting stays off until an administrator enables it. Set `META_HOME_ADMIN_EMAIL` in the deployment host's private `.env` to the administrator's email address, and make sure Cloudflare Access permits that browser identity to reach the application. The page and admin API accept a verified Access user token for that email and reject every other identity, including service tokens.
 
 The editor validates the full catalog before saving it atomically to the host-mounted `config/actions.json`. The Android app loads saved changes on its next refresh; no image or app rebuild is needed. The host file can also be edited directly using [config/actions.example.json](./config/actions.example.json) as a reference; restart `meta-home` after manual edits.
 

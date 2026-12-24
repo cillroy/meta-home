@@ -84,7 +84,7 @@ Rules:
 - Repository validation checks Compose; it does not dynamically generate the architecture.
 - Cloudflare public ingress terminates at `meta-home`, never `alexaproxy` or `upgrader`.
 - `alexaproxy` stays private to the Compose network.
-- `upgrader` is opt-in and private. It is the only service with the Docker socket and the registry pull identity. The admin page may ask it to install a numeric tag that exists in both `meta-home` and `meta-home-alexaproxy`. After a healthy install, and when the upgrader starts, it deletes older local images for those repositories and for `meta-home-upgrader`, leaving the tags the running containers are using. Registry tags stay, so an older build can be pulled again. It does not update `cloudflared`.
+- `upgrader` is opt-in and private. It is the only service with the Docker socket and the registry pull identity. The admin page may ask it to install a numeric tag that exists in both `meta-home` and `meta-home-alexaproxy`. The same administrator can turn on automatic updates in `/admin` settings; `meta-home` then asks the upgrader to install the newest shared numeric tag. Automatic updates stay off until that setting is saved. After a healthy install, and when the upgrader starts, it deletes older local images for those repositories and for `meta-home-upgrader`, leaving the tags the running containers are using. Registry tags stay, so an older build can be pulled again. It does not update `cloudflared`.
 - Provider-specific logic stays behind `AlexaAdapter`.
 - Persist alexaproxy authentication/runtime state outside ephemeral container layers.
 - Meta Home standardizes alexaproxy state inside the container at `/data` by starting alexaproxy with `serve --state-dir /data`.
@@ -190,7 +190,7 @@ Rules:
 - Image refs come from the host `.env` (`META_HOME_IMAGE_REF`, `ALEXA_PROXY_IMAGE_REF`, `META_HOME_UPGRADER_IMAGE_REF`).
 - Compose defaults are local tags for build-yourself deploys; they are not a locked public registry.
 - Registry login server, namespace, and repository names are host configuration (`META_HOME_REGISTRY_*`).
-- `/admin` may install a numeric tag from the preconfigured registry only. It must not change the registry host, image source, or credentials.
+- `/admin` may install a numeric tag from the preconfigured registry only. It must not change the registry host, image source, or credentials. Automatic updates, when enabled in `/admin` settings, use that same preconfigured registry and the private upgrader.
 - Do not store registry credentials in Git.
 - Do not store registry credentials in `compose.yml`.
 - Do not store registry credentials in `.env.example`.
@@ -272,7 +272,7 @@ Read `SECURITY.md` before changing action behavior.
 
 ### Action Catalog Administration
 
-- The initial management UI is hosted by `meta-home` at `/admin`; Android remains a catalog consumer. The same page can save a household default Echo. Android reads that default and may still choose a different Echo on the phone.
+- The initial management UI is hosted by `meta-home` at `/admin`; Android remains a catalog consumer. The same page can save a household default Echo and whether newer server builds install automatically. Android reads that default and may still choose a different Echo on the phone.
 - The admin API requires a verified Cloudflare Access user token whose `email` claim matches the host-configured `META_HOME_ADMIN_EMAIL`. Service tokens are rejected.
 - Catalog import/save must validate the allow-list and update the host-mounted config atomically. Provider targets never go to normal mobile clients.
 - Do not claim automatic Alexa smart-home inventory discovery: the currently verified alexaproxy API lists Echo speakers only.

@@ -79,7 +79,7 @@ paths:
   /v1/admin/settings:
     get:
       summary: Read household settings and the current Echo list
-      description: Requires the same administrator identity as the catalog editor. Returns the saved default Echo ID, whether an unlock voice code is saved, and the live Echo inventory without provider serial numbers. The unlock voice code itself is never returned.
+      description: Requires the same administrator identity as the catalog editor. Returns the saved default Echo ID, whether an unlock voice code is saved, whether automatic server updates are on, and the live Echo inventory without provider serial numbers. The unlock voice code itself is never returned.
       security:
         - CloudflareIdentity: []
       responses:
@@ -95,7 +95,7 @@ paths:
         '503': { $ref: '#/components/responses/ErrorResponse' }
     put:
       summary: Save household settings
-      description: Requires the same administrator identity. Send defaultDeviceId, unlockVoiceCode, or both. An omitted field is left unchanged. An empty defaultDeviceId clears the household default. A non-empty ID must be in the current Echo inventory. An empty unlockVoiceCode clears the saved code. A non-empty code must be four digits. The phone can still choose a different Echo locally and never receives the unlock voice code.
+      description: Requires the same administrator identity. Send defaultDeviceId, unlockVoiceCode, autoUpdate, or a combination. An omitted field is left unchanged. An empty defaultDeviceId clears the household default. A non-empty ID must be in the current Echo inventory. An empty unlockVoiceCode clears the saved code. A non-empty code must be four digits. autoUpdate turns automatic installs of the newest shared server build on or off. The phone can still choose a different Echo locally and never receives the unlock voice code or the automatic-update setting.
       security:
         - CloudflareIdentity: []
       requestBody:
@@ -114,6 +114,9 @@ paths:
                   type: string
                   pattern: '^$|^[0-9]{4}$'
                   description: Four-digit Alexa unlock voice code, or an empty string to clear it. Stored only on the server.
+                autoUpdate:
+                  type: boolean
+                  description: When true, Meta Home asks the private upgrader to install a newer shared numeric build.
       responses:
         '200':
           description: Household settings saved
@@ -121,12 +124,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [defaultDeviceId, unlockVoiceCodeSet]
+                required: [defaultDeviceId, unlockVoiceCodeSet, autoUpdate]
                 properties:
                   defaultDeviceId: { type: string }
                   unlockVoiceCodeSet:
                     type: boolean
                     description: True when a four-digit unlock voice code is saved. The digits are never returned.
+                  autoUpdate:
+                    type: boolean
+                    description: True when newer shared server builds install automatically.
         '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '403': { $ref: '#/components/responses/ErrorResponse' }
@@ -139,7 +145,7 @@ paths:
   /v1/admin/releases:
     get:
       summary: List published builds the administrator can install
-      description: Requires the same administrator identity as the catalog editor. Returns the running build and, when the private upgrader is configured, published builds that exist for both Meta Home and alexaproxy. Provider targets are not included.
+      description: Requires the same administrator identity as the catalog editor. Returns the running build, whether automatic updates are on, and, when the private upgrader is configured, published builds that exist for both Meta Home and alexaproxy. Provider targets are not included.
       security:
         - CloudflareIdentity: []
       responses:
@@ -287,6 +293,7 @@ components:
       properties:
         enabled: { type: boolean }
         currentVersion: { type: string }
+        autoUpdate: { type: boolean }
         latest: { type: string }
         builds:
           type: array
@@ -368,7 +375,7 @@ components:
           description: Redacted provider error. Runs of four or more digits are removed.
     AdminSettings:
       type: object
-      required: [defaultDeviceId, unlockVoiceCodeSet, devices]
+      required: [defaultDeviceId, unlockVoiceCodeSet, autoUpdate, devices]
       properties:
         defaultDeviceId:
           type: string
@@ -376,6 +383,9 @@ components:
         unlockVoiceCodeSet:
           type: boolean
           description: True when a four-digit unlock voice code is saved on the server. The digits are never returned to Android or to this response.
+        autoUpdate:
+          type: boolean
+          description: True when newer shared server builds install automatically. Android never receives this setting.
         devices:
           type: array
           items:

@@ -235,6 +235,7 @@ func (s *Server) writeAdminSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"defaultDeviceId":    settings.DefaultDeviceID,
 		"unlockVoiceCodeSet": settings.unlockVoiceCodeSet(),
+		"autoUpdate":         settings.AutoUpdate,
 		"devices":            devices,
 	})
 }
@@ -256,6 +257,7 @@ func (s *Server) replaceAdminSettings(w http.ResponseWriter, r *http.Request) {
 	var incoming struct {
 		DefaultDeviceID *string `json:"defaultDeviceId"`
 		UnlockVoiceCode *string `json:"unlockVoiceCode"`
+		AutoUpdate      *bool   `json:"autoUpdate"`
 	}
 	dec := json.NewDecoder(bytesReader(raw))
 	dec.DisallowUnknownFields()
@@ -268,7 +270,7 @@ func (s *Server) replaceAdminSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "", "invalid_settings", "Settings body is not valid.")
 		return
 	}
-	if incoming.DefaultDeviceID == nil && incoming.UnlockVoiceCode == nil {
+	if incoming.DefaultDeviceID == nil && incoming.UnlockVoiceCode == nil && incoming.AutoUpdate == nil {
 		writeError(w, http.StatusBadRequest, "", "invalid_settings", "Settings body is not valid.")
 		return
 	}
@@ -325,6 +327,9 @@ func (s *Server) replaceAdminSettings(w http.ResponseWriter, r *http.Request) {
 	if incoming.UnlockVoiceCode != nil {
 		next.UnlockVoiceCode = unlockVoiceCode
 	}
+	if incoming.AutoUpdate != nil {
+		next.AutoUpdate = *incoming.AutoUpdate
+	}
 	encoded, err := encodeSettings(next)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "", "service_unavailable", "Settings could not be saved.")
@@ -343,9 +348,16 @@ func (s *Server) replaceAdminSettings(w http.ResponseWriter, r *http.Request) {
 	if incoming.UnlockVoiceCode != nil {
 		slog.Info("unlock voice code saved", "set", next.unlockVoiceCodeSet())
 	}
+	if incoming.AutoUpdate != nil {
+		slog.Info("automatic server updates saved", "enabled", next.AutoUpdate)
+		if next.AutoUpdate {
+			s.kickAutoUpdate()
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"defaultDeviceId":    next.DefaultDeviceID,
 		"unlockVoiceCodeSet": next.unlockVoiceCodeSet(),
+		"autoUpdate":         next.AutoUpdate,
 	})
 }
 

@@ -73,6 +73,7 @@ func TestAdminCatalogRequiresAllowlistedCloudflareIdentity(t *testing.T) {
 		!strings.Contains(pageRec.Body.String(), "Running build test") ||
 		!strings.Contains(pageRec.Body.String(), "Server build") ||
 		!strings.Contains(pageRec.Body.String(), `id="install-latest"`) ||
+		!strings.Contains(pageRec.Body.String(), `id="auto-update"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="show-other-builds"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="release-select"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="device-table"`) ||
@@ -369,6 +370,7 @@ func TestAdminCanSaveUnlockVoiceCodeWithoutReturningIt(t *testing.T) {
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "1357") ||
 		!strings.Contains(rec.Body.String(), `savedMask = "****"`) ||
 		!strings.Contains(rec.Body.String(), `copy-diagnostics`) ||
+		!strings.Contains(rec.Body.String(), `autoUpdate`) ||
 		!strings.Contains(rec.Body.String(), `navigator.clipboard`) ||
 		!strings.Contains(rec.Body.String(), `rowAction(phrasesButton, "Phrases")`) ||
 		!strings.Contains(rec.Body.String(), `rowAction(remove, "Delete")`) {
