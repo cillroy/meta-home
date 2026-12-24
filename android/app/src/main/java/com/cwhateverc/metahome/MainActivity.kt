@@ -16,7 +16,9 @@ import android.widget.ArrayAdapter
 import android.speech.tts.TextToSpeech
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.ImageView
 import android.widget.TextView
+import com.google.android.material.button.MaterialButton
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -173,6 +175,8 @@ class MainActivity : AppCompatActivity() {
         }
         binding.settings.setOnClickListener { openSettings() }
         binding.seeAllDevices.setOnClickListener { openAllDevices() }
+        binding.jumpCommands.setOnClickListener { jumpToCommands() }
+        binding.jumpRecent.setOnClickListener { scrollHistoryIntoView() }
         binding.serverStatus.setOnClickListener { openSettings(showService = true) }
         binding.serviceAlert.setOnClickListener { openSettings(showService = true) }
         binding.echoDevice.setOnTouchListener { _, _ ->
@@ -462,10 +466,12 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorError))
                 setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
             })
+            applyHeaderCollapse(binding.contentScroll.scrollY)
             return
         }
         availableActions = result.actions
         renderHomeActions()
+        showCommandHistory()
     }
 
     private fun renderHomeActions() {
@@ -478,6 +484,8 @@ class MainActivity : AppCompatActivity() {
             })
             group.actions.forEach { action ->
                 val row = layoutInflater.inflate(R.layout.item_action, binding.actions, false)
+                row.findViewById<ImageView>(R.id.actionIcon)
+                    .setImageResource(CommandIcons.drawableForAction(action.id))
                 row.findViewById<TextView>(R.id.actionTitle).text = action.description
                 val hint = action.phrases.filter { it.isNotBlank() }.minByOrNull { it.length }
                 val hintView = row.findViewById<TextView>(R.id.actionHint)
@@ -495,6 +503,7 @@ class MainActivity : AppCompatActivity() {
                 binding.actions.addView(row)
             }
         }
+        applyHeaderCollapse(binding.contentScroll.scrollY)
     }
 
     private fun openAllDevices() {
@@ -527,9 +536,74 @@ class MainActivity : AppCompatActivity() {
         binding.homeHeader.elevation = if (progress > 0f) 6f * density else 0f
         if (HeaderCollapse.solidBackground(progress)) {
             binding.homeHeader.setBackgroundResource(R.drawable.bg_header)
+            binding.sectionJump.setBackgroundResource(R.drawable.bg_header)
         } else {
             binding.homeHeader.background = null
+            binding.sectionJump.background = null
         }
+        applyJumpCollapse(progress, density)
+        applyCommandCollapse(progress, density)
+        updateJumpSelection(scrollY)
+    }
+
+    private fun applyJumpCollapse(progress: Float, density: Float) {
+        val jumpHeight = (CommandCollapse.jumpHeightDp(progress) * density).toInt()
+        val jumpPad = (CommandCollapse.jumpPaddingDp(progress) * density).toInt()
+        val jumpIcon = (HeaderCollapse.lerp(20f, 16f, progress) * density).toInt()
+        binding.sectionJump.setPadding(
+            binding.sectionJump.paddingLeft,
+            jumpPad,
+            binding.sectionJump.paddingRight,
+            jumpPad,
+        )
+        listOf(binding.jumpCommands, binding.jumpRecent).forEach { button ->
+            button.layoutParams = button.layoutParams.apply { height = jumpHeight }
+            button.minHeight = jumpHeight
+            button.iconSize = jumpIcon
+        }
+        binding.sectionJump.elevation = if (progress > 0f) 4f * density else 0f
+    }
+
+    private fun applyCommandCollapse(progress: Float, density: Float) {
+        val minHeight = (CommandCollapse.minHeightDp(progress) * density).toInt()
+        val padV = (CommandCollapse.paddingVerticalDp(progress) * density).toInt()
+        val titleSp = CommandCollapse.titleSizeSp(progress)
+        val iconSize = (CommandCollapse.iconSizeDp(progress) * density).toInt()
+        val hideHint = CommandCollapse.hideHint(progress)
+        for (index in 0 until binding.actions.childCount) {
+            val row = binding.actions.getChildAt(index)
+            val title = row.findViewById<TextView>(R.id.actionTitle) ?: continue
+            val hint = row.findViewById<TextView>(R.id.actionHint)
+            val body = row.findViewById<View>(R.id.actionBody)
+            val icon = row.findViewById<ImageView>(R.id.actionIcon)
+            row.minimumHeight = minHeight
+            body?.minimumHeight = minHeight
+            body?.setPadding(body.paddingLeft, padV, body.paddingRight, padV)
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, titleSp)
+            icon?.layoutParams = icon.layoutParams.apply {
+                width = iconSize
+                height = iconSize
+            }
+            if (hint != null && hint.text.isNotBlank()) {
+                hint.visibility = if (hideHint) View.GONE else View.VISIBLE
+            }
+        }
+    }
+
+    private fun updateJumpSelection(scrollY: Int) {
+        val recentTop = offsetTop(binding.historySection, binding.contentScroll.getChildAt(0))
+        val showingRecent = scrollY + (24 * resources.displayMetrics.density).toInt() >= recentTop
+        styleJump(binding.jumpCommands, selected = !showingRecent)
+        styleJump(binding.jumpRecent, selected = showingRecent)
+    }
+
+    private fun styleJump(button: MaterialButton, selected: Boolean) {
+        button.alpha = if (selected) 1f else 0.72f
+        button.strokeWidth = ((if (selected) 2f else 1f) * resources.displayMetrics.density).toInt()
+    }
+
+    private fun jumpToCommands() {
+        binding.contentScroll.smoothScrollTo(0, 0)
     }
 
     private fun sendTypedPhrase() {
@@ -813,6 +887,8 @@ class MainActivity : AppCompatActivity() {
         val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
         entries.forEach { entry ->
             val row = layoutInflater.inflate(R.layout.item_history, binding.historyEntries, false)
+            row.findViewById<ImageView>(R.id.historyIcon)
+                .setImageResource(CommandIcons.drawableForHistory(entry.heard, availableActions))
             row.findViewById<TextView>(R.id.historyHeard).text =
                 entry.heard.ifBlank { getString(R.string.wearable_heard_empty) }
             row.findViewById<TextView>(R.id.historyTime).text = format.format(Date(entry.at))

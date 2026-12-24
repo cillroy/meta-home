@@ -40,7 +40,7 @@ Evidence for checked items is summarized in [Evidence Log](#evidence-log) at the
 - [ ] Android uses the household default Echo when the phone has no saved selection, and a phone selection still overrides that default.
 - [ ] Android displays online Echo speakers, allows selection, and retains the selection after refresh.
 - [ ] The Android home screen groups enabled actions by device, See all can pin, reorder, run, and reset that view, and voice still matches unpinned enabled actions.
-- [ ] The Android home screen lists recent commands at the top. A glasses or typed command appears as the newest entry, the screen scrolls that list into view, and the command text is not shown as a floating overlay.
+- [ ] The Android home screen lists commands and pinned commands above recent commands. Jump controls move to Commands or Recent commands. Scrolling shrinks the header, jump bar, and command rows. Commands and recent commands show icons. A glasses or typed command appears as the newest recent entry, the screen scrolls that list into view, and the command text is not shown as a floating overlay.
 - [ ] Android targets the selected Echo and handles stale/offline selections without reporting success.
 - [x] `POST /v1/actions/execute` accepts a valid allow-listed action.
 - [ ] Invalid schema fails without provider execution.

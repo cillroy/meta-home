@@ -6,6 +6,9 @@
     <string name="run">Send</string>
     <string name="section_glasses">Glasses</string>
     <string name="section_commands">Commands</string>
+    <string name="jump_recent">Recent</string>
+    <string name="jump_commands">Jump to commands</string>
+    <string name="jump_recent_commands">Jump to recent commands</string>
     <string name="see_all_devices">See all</string>
     <string name="all_devices">All devices</string>
     <string name="all_devices_help">Pin the actions you want on the home screen, change their order, or run any enabled command. Voice still hears every enabled action.</string>

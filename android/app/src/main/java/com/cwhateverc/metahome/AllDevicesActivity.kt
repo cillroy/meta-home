@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -97,6 +98,8 @@ class AllDevicesActivity : AppCompatActivity() {
         canMoveDown: Boolean,
     ): View {
         val row = layoutInflater.inflate(R.layout.item_manage_action, binding.allActions, false)
+        row.findViewById<ImageView>(R.id.actionIcon)
+            .setImageResource(CommandIcons.drawableForAction(action.id))
         row.findViewById<TextView>(R.id.actionTitle).text = action.description
         val hint = action.phrases.filter { it.isNotBlank() }.minByOrNull { it.length }
         val hintView = row.findViewById<TextView>(R.id.actionHint)

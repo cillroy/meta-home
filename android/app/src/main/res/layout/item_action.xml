@@ -12,6 +12,7 @@
     app:strokeColor="?attr/colorOutlineVariant">
 
     <LinearLayout
+        android:id="@+id/actionBody"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -20,11 +21,13 @@
         android:paddingHorizontal="16dp"
         android:paddingVertical="14dp">
 
-        <View
-            android:layout_width="8dp"
-            android:layout_height="8dp"
-            android:background="@drawable/bg_status_dot"
-            android:importantForAccessibility="no" />
+        <ImageView
+            android:id="@+id/actionIcon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_hash_24"
+            app:tint="?attr/colorPrimary" />
 
         <LinearLayout
             android:layout_width="0dp"
