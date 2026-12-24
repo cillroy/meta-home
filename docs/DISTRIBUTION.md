@@ -6,7 +6,7 @@
 Google Play distributes the **Meta Home Android app binary** to the Android phone. The intended release destination is the **internal testing track**. Do not commit AABs or APKs to Git; Play is the install path for testers.
 
 ### GitHub source mirror
-The public GitHub repository is a source snapshot. Testers install the Android app from Google Play internal testing.
+The public GitHub repository is a sanitized source mirror. Testers install the Android app from Google Play internal testing.
 
 Release requirements to verify/configure:
 - one-time Play Console app setup;
