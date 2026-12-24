@@ -1,0 +1,440 @@
+openapi: 3.1.0
+info:
+  title: Meta Home API
+  version: 0.1.0
+  description: Narrow allow-listed home-action API used by the Meta Home Android client.
+servers:
+  - url: https://meta-home.example.com
+paths:
+  /v1/health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /v1/actions:
+    get:
+      summary: List enabled actions and accepted spoken phrases
+      security:
+        - CloudflareAccess: []
+      responses:
+        '200':
+          description: Available actions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [actions]
+                properties:
+                  actions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Action'
+  /v1/admin/actions:
+    get:
+      summary: Export the complete server-side action catalog
+      description: Requires a verified Cloudflare Access user token whose email matches the configured administrator. Service tokens are rejected. Includes private Alexa mappings.
+      security:
+        - CloudflareIdentity: []
+      responses:
+        '200':
+          description: Full action catalog for administrative editing/export
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionCatalog'
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+    put:
+      summary: Validate and replace the server-side action catalog
+      description: The server validates the full catalog and atomically persists it before updating the live catalog. Requires the same administrator identity as the export.
+      security:
+        - CloudflareIdentity: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionCatalog'
+      responses:
+        '200':
+          description: Catalog saved and active
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [actions]
+                properties:
+                    actions: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '413': { $ref: '#/components/responses/ErrorResponse' }
+        '415': { $ref: '#/components/responses/ErrorResponse' }
+        '500': { $ref: '#/components/responses/ErrorResponse' }
+  /v1/admin/settings:
+    get:
+      summary: Read household settings and the current Echo list
+      description: Requires the same administrator identity as the catalog editor. Returns the saved default Echo ID, whether an unlock voice code is saved, and the live Echo inventory without provider serial numbers. The unlock voice code itself is never returned.
+      security:
+        - CloudflareIdentity: []
+      responses:
+        '200':
+          description: Household settings and Echo speakers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSettings'
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '502': { $ref: '#/components/responses/ErrorResponse' }
+        '503': { $ref: '#/components/responses/ErrorResponse' }
+    put:
+      summary: Save household settings
+      description: Requires the same administrator identity. Send defaultDeviceId, unlockVoiceCode, or both. An omitted field is left unchanged. An empty defaultDeviceId clears the household default. A non-empty ID must be in the current Echo inventory. An empty unlockVoiceCode clears the saved code. A non-empty code must be four digits. The phone can still choose a different Echo locally and never receives the unlock voice code.
+      security:
+        - CloudflareIdentity: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                defaultDeviceId:
+                  type: string
+                  description: Opaque Echo ID from the current inventory, or an empty string to clear the default.
+                unlockVoiceCode:
+                  type: string
+                  pattern: '^$|^[0-9]{4}$'
+                  description: Four-digit Alexa unlock voice code, or an empty string to clear it. Stored only on the server.
+      responses:
+        '200':
+          description: Household settings saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [defaultDeviceId, unlockVoiceCodeSet]
+                properties:
+                  defaultDeviceId: { type: string }
+                  unlockVoiceCodeSet:
+                    type: boolean
+                    description: True when a four-digit unlock voice code is saved. The digits are never returned.
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '404': { $ref: '#/components/responses/ErrorResponse' }
+        '413': { $ref: '#/components/responses/ErrorResponse' }
+        '415': { $ref: '#/components/responses/ErrorResponse' }
+        '500': { $ref: '#/components/responses/ErrorResponse' }
+        '502': { $ref: '#/components/responses/ErrorResponse' }
+        '503': { $ref: '#/components/responses/ErrorResponse' }
+  /v1/admin/releases:
+    get:
+      summary: List published builds the administrator can install
+      description: Requires the same administrator identity as the catalog editor. Returns the running build and, when the private upgrader is configured, published builds that exist for both Meta Home and alexaproxy. Provider targets are not included.
+      security:
+        - CloudflareIdentity: []
+      responses:
+        '200':
+          description: Running build, and published builds when remote install is configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseList'
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '502': { $ref: '#/components/responses/ErrorResponse' }
+        '503': { $ref: '#/components/responses/ErrorResponse' }
+    post:
+      summary: Install a published build or the newest shared build
+      description: Requires the same administrator identity. The private upgrader pulls the selected numeric tag for meta-home and alexaproxy, recreates those two services, and restores the previous build if Meta Home does not become healthy. cloudflared is left unchanged.
+      security:
+        - CloudflareIdentity: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: string
+                  description: A numeric build tag present in both repositories, or latest.
+      responses:
+        '200':
+          description: The selected build is already running
+        '202':
+          description: Install started. The server restarts and the page reconnects.
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+        '502': { $ref: '#/components/responses/ErrorResponse' }
+        '503': { $ref: '#/components/responses/ErrorResponse' }
+  /v1/admin/diagnostics:
+    get:
+      summary: Read recent redacted provider diagnostics
+      description: Requires the same administrator identity as the catalog editor. Returns a short in-memory list of recent command and history calls with time, action ID, HTTP status, outcome, and a redacted provider error. Command text, Alexa replies, utterances, Echo serials, tokens, and the unlock voice code are omitted.
+      security:
+        - CloudflareIdentity: []
+      responses:
+        '200':
+          description: Recent provider diagnostics
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProviderDiagnostic'
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+  /v1/devices:
+    get:
+      summary: List online and offline Echo speakers available to alexaproxy
+      description: Returns Echo command targets only, not Alexa smart-home devices or groups. When a household default is set, defaultDeviceId is the opaque ID of that Echo.
+      security:
+        - CloudflareAccess: []
+      responses:
+        '200':
+          description: Alexa Echo speakers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [devices]
+                properties:
+                  devices:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EchoDevice'
+                  defaultDeviceId:
+                    type: string
+                    pattern: '^[a-f0-9]{64}$'
+                    description: Optional household default Echo ID set from /admin. Android uses it when the phone has no saved Echo selection.
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '502': { $ref: '#/components/responses/ErrorResponse' }
+        '503': { $ref: '#/components/responses/ErrorResponse' }
+  /v1/actions/execute:
+    post:
+      summary: Execute one allow-listed action
+      description: Unlock actions use the server-stored Alexa voice code when Alexa asks for it. The phone sends only the action ID and never receives that code. A missing or rejected code fails closed.
+      security:
+        - CloudflareAccess: []
+      parameters:
+        - $ref: '#/components/parameters/CfClientId'
+        - $ref: '#/components/parameters/CfClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteRequest'
+      responses:
+        '200':
+          description: Action accepted/executed by the configured adapter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecuteResponse'
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '404': { $ref: '#/components/responses/ErrorResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+        '429': { $ref: '#/components/responses/ErrorResponse' }
+        '502': { $ref: '#/components/responses/ErrorResponse' }
+        '503': { $ref: '#/components/responses/ErrorResponse' }
+components:
+  securitySchemes:
+    CloudflareAccess:
+      type: apiKey
+      in: header
+      name: CF-Access-Client-Id
+      description: Pair with CF-Access-Client-Secret. The Android client sends these headers to Cloudflare Access. The origin verifies Cf-Access-Jwt-Assertion and allow-lists the service-token client id.
+    CloudflareIdentity:
+      type: apiKey
+      in: header
+      name: Cf-Access-Jwt-Assertion
+      description: Signed assertion injected by Cloudflare Access. Catalog administration allows a user token whose email claim matches the configured administrator and rejects service tokens.
+  parameters:
+    CfClientId:
+      name: CF-Access-Client-Id
+      in: header
+      required: true
+      schema: { type: string }
+    CfClientSecret:
+      name: CF-Access-Client-Secret
+      in: header
+      required: true
+      schema: { type: string }
+  schemas:
+    ReleaseList:
+      type: object
+      required: [enabled, currentVersion]
+      properties:
+        enabled: { type: boolean }
+        currentVersion: { type: string }
+        latest: { type: string }
+        builds:
+          type: array
+          description: Newest shared numeric builds, up to 100. created is when both images for that build had been published.
+          items:
+            type: object
+            required: [version]
+            properties:
+              version: { type: string }
+              created: { type: string, format: date-time }
+        job:
+          type: object
+          properties:
+            status: { type: string, enum: [idle, installing, succeeded, failed] }
+            version: { type: string }
+            message: { type: string }
+    HealthResponse:
+      type: object
+      required: [status, version]
+      properties:
+        status: { type: string, const: ok }
+        version: { type: string }
+    Action:
+      type: object
+      required: [id, description, phrases]
+      properties:
+        id: { type: string, pattern: '^[a-z0-9_]+$' }
+        description: { type: string }
+        phrases:
+          type: array
+          description: Safe spoken phrases mapped to this allow-listed action. Provider targets are not exposed.
+          items: { type: string }
+    ActionCatalog:
+      type: object
+      additionalProperties: false
+      required: [version, actions]
+      properties:
+        version: { type: integer, const: 1 }
+        actions:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/AdminAction'
+    AdminAction:
+      type: object
+      additionalProperties: false
+      required: [description, phrases, adapter, target, operation, risk, confirmationRequired, enabled]
+      properties:
+        description: { type: string, minLength: 1 }
+        phrases:
+          type: array
+          items: { type: string, minLength: 1 }
+        adapter: { type: string, const: alexa }
+        target:
+          type: string
+          description: Fixed provider command text; never sent to Android.
+        device:
+          type: string
+          description: Optional fixed Echo speaker target.
+        operation: { type: string, const: command }
+        risk:
+          type: string
+          enum: [low, high]
+          description: high is only for lock, unlock, open, and close. Those actions stay off until enabled and require a spoken yes before Alexa runs.
+        confirmationRequired:
+          type: boolean
+          description: Must be true for high-risk actions and false for low-risk actions.
+        enabled: { type: boolean }
+    ProviderDiagnostic:
+      type: object
+      required: [at, call, outcome]
+      properties:
+        at: { type: string }
+        actionId: { type: string }
+        call: { type: string, enum: [command, history] }
+        status: { type: integer }
+        outcome: { type: string }
+        providerError:
+          type: string
+          description: Redacted provider error. Runs of four or more digits are removed.
+    AdminSettings:
+      type: object
+      required: [defaultDeviceId, unlockVoiceCodeSet, devices]
+      properties:
+        defaultDeviceId:
+          type: string
+          description: Saved household default Echo ID, or an empty string when none is set.
+        unlockVoiceCodeSet:
+          type: boolean
+          description: True when a four-digit unlock voice code is saved on the server. The digits are never returned to Android or to this response.
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/EchoDevice'
+    EchoDevice:
+      type: object
+      required: [id, name, family, type, online]
+      properties:
+        id: { type: string, pattern: '^[a-f0-9]{64}$' }
+        name: { type: string }
+        family: { type: string }
+        type: { type: string }
+        online: { type: boolean }
+    ExecuteRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, actionId, source, clientTimestamp]
+      properties:
+        requestId: { type: string, format: uuid }
+        actionId: { type: string, pattern: '^[a-z0-9_]+$' }
+        deviceId:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: Optional ID from GET /v1/devices. The server verifies it is a currently online Echo. When omitted, a catalog Echo name is used if the action has one; otherwise the household default Echo is used if one is set.
+        confirmationId:
+          type: string
+          format: uuid
+          description: Single-use id from a confirmation_required response. Send it with the same action to finish a lock, unlock, open, or close.
+        source: { type: string, enum: [rayban-gen2, android-debug] }
+        clientTimestamp: { type: string, format: date-time }
+    ExecuteResponse:
+      type: object
+      required: [requestId, accepted, message]
+      properties:
+        requestId: { type: string, format: uuid }
+        accepted: { type: boolean }
+        message: { type: string }
+    Error:
+      type: object
+      required: [requestId, accepted, error]
+      properties:
+        requestId: { type: string }
+        accepted: { type: boolean, const: false }
+        confirmationId:
+          type: string
+          format: uuid
+          description: Present when error.code is confirmation_required. It expires quickly and works once.
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [invalid_request, unauthorized, unknown_action, unknown_device, device_unavailable, action_blocked, confirmation_required, rate_limited, alexa_unavailable, service_unavailable]
+            message: { type: string }
+  responses:
+    ErrorResponse:
+      description: Structured API error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

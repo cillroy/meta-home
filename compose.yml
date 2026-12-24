@@ -1,0 +1,151 @@
+# Meta Home canonical Docker Compose application.
+#
+# Runtime targets:
+#   Windows 10/11 Pro + Docker Desktop Linux containers -> linux/amd64
+#   Raspberry Pi 64-bit Linux + Docker Engine            -> linux/arm64
+#
+# Multi-platform selection is handled by the image manifest. Do not add a
+# platform override unless a verified host-specific requirement makes it necessary.
+#
+# Networks:
+#   frontend  internal  cloudflared <-> meta-home
+#   provider  internal  meta-home   <-> alexaproxy
+#   control   internal  meta-home   <-> upgrader
+#   egress    outbound  cloudflared -> Cloudflare, alexaproxy -> Amazon,
+#                       upgrader -> configured registry
+# meta-home itself has no Internet access and does not receive the Docker
+# socket. No service publishes host ports. The upgrader profile is opt-in.
+
+name: meta-home
+
+services:
+  meta-home:
+    # Default local tags support build-yourself deploys. For registry pulls, set
+    # META_HOME_IMAGE_REF (and the alexaproxy/upgrader refs) in the host .env.
+    image: ${META_HOME_IMAGE_REF:-meta-home:dev}
+    restart: unless-stopped
+    environment:
+      META_HOME_ENV: ${META_HOME_ENV:-production}
+      META_HOME_LOG_LEVEL: ${META_HOME_LOG_LEVEL:-info}
+      META_HOME_HOST: 0.0.0.0
+      META_HOME_PORT: ${META_HOME_PORT:-8080}
+      META_HOME_ACTION_CONFIG: ${META_HOME_ACTION_CONFIG:-/app/config/actions.json}
+      META_HOME_SETTINGS_CONFIG: ${META_HOME_SETTINGS_CONFIG:-/app/config/settings.json}
+      META_HOME_ALLOWED_CLIENT_IDS: ${META_HOME_ALLOWED_CLIENT_IDS:-}
+      # When these are set, meta-home verifies Cf-Access-Jwt-Assertion and
+      # allow-lists the service-token client id in the common_name claim.
+      # The JWKS file is public signing keys refreshed on the host. meta-home
+      # stays off the egress network.
+      META_HOME_ACCESS_TEAM_DOMAIN: ${META_HOME_ACCESS_TEAM_DOMAIN:-}
+      META_HOME_ACCESS_AUD: ${META_HOME_ACCESS_AUD:-}
+      META_HOME_ACCESS_JWKS_FILE: ${META_HOME_ACCESS_JWKS_FILE:-/app/cloudflare/access-certs.json}
+      # Leave empty to disable /admin. When set, a verified Access user token
+      # whose email claim matches this address can manage the catalog.
+      # Service tokens are rejected.
+      META_HOME_ADMIN_EMAIL: ${META_HOME_ADMIN_EMAIL:-}
+      META_HOME_IDEMPOTENCY_ENABLED: ${META_HOME_IDEMPOTENCY_ENABLED:-true}
+      META_HOME_RATE_LIMIT_ENABLED: ${META_HOME_RATE_LIMIT_ENABLED:-true}
+      META_HOME_RATE_LIMIT_PER_MINUTE: ${META_HOME_RATE_LIMIT_PER_MINUTE:-30}
+      META_HOME_VERSION: ${META_HOME_VERSION:-dev}
+      META_HOME_BUILD_ID: ${META_HOME_BUILD_ID:-local}
+      META_HOME_COMMIT_SHA: ${META_HOME_COMMIT_SHA:-unknown}
+      # Remote install is off until META_HOME_UPGRADER_TOKEN is set and the
+      # upgrader profile is running. The address is fixed to the Compose service.
+      META_HOME_UPGRADER_URL: http://upgrader:8080
+      META_HOME_UPGRADER_TOKEN: ${META_HOME_UPGRADER_TOKEN:-}
+      ALEXA_PROVIDER: alexaproxy
+      ALEXA_PROXY_BASE_URL: http://alexaproxy:8787
+      ALEXAPROXY_API_KEY: ${ALEXAPROXY_API_KEY:-}
+      ALEXA_PROVIDER_TIMEOUT_SECONDS: ${ALEXA_PROVIDER_TIMEOUT_SECONDS:-10}
+    expose:
+      - "8080"
+    volumes:
+      - ./config:/app/config
+      - ./cloudflare:/app/cloudflare:ro
+    networks:
+      - frontend
+      - provider
+      - control
+    depends_on:
+      - alexaproxy
+
+  # Opt-in. `docker compose up` does not start this service until the profile
+  # is requested. It is the only service with the Docker socket and the
+  # registry pull identity, and it is not on the public ingress network.
+  upgrader:
+    profiles: ["upgrader"]
+    image: ${META_HOME_UPGRADER_IMAGE_REF:-meta-home-upgrader:${META_HOME_IMAGE_VERSION:-dev}}
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    environment:
+      META_HOME_UPGRADER_TOKEN: ${META_HOME_UPGRADER_TOKEN:-}
+      # Prefer META_HOME_REGISTRY_*. Legacy META_HOME_ACR_* / ACR_LOGIN_SERVER still work.
+      META_HOME_REGISTRY_LOGIN_SERVER: ${META_HOME_REGISTRY_LOGIN_SERVER:-}
+      META_HOME_REGISTRY_USERNAME: ${META_HOME_REGISTRY_USERNAME:-}
+      META_HOME_REGISTRY_PASSWORD: ${META_HOME_REGISTRY_PASSWORD:-}
+      META_HOME_REGISTRY_NAMESPACE: ${META_HOME_REGISTRY_NAMESPACE:-}
+      META_HOME_REGISTRY_API: ${META_HOME_REGISTRY_API:-auto}
+      META_HOME_REPO_APP: ${META_HOME_REPO_APP:-meta-home}
+      META_HOME_REPO_ALEXA: ${META_HOME_REPO_ALEXA:-meta-home-alexaproxy}
+      META_HOME_ACR_LOGIN_SERVER: ${ACR_LOGIN_SERVER:-}
+      META_HOME_ACR_USERNAME: ${META_HOME_ACR_USERNAME:-}
+      META_HOME_ACR_PASSWORD: ${META_HOME_ACR_PASSWORD:-}
+      META_HOME_ENV_FILE: /deploy/.env
+      META_HOME_COMPOSE_PROJECT: meta-home
+    expose:
+      - "8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/deploy
+    networks:
+      - control
+      - egress
+
+  alexaproxy:
+    image: ${ALEXA_PROXY_IMAGE_REF:-meta-home-alexaproxy:dev}
+    restart: unless-stopped
+    # --allow-all: accept callers outside a Tailscale tailnet (meta-home on the
+    # private Compose network). alexaproxy then requires the API key from every caller.
+    # Still unreachable from the Internet: provider network is internal, no ports published.
+    command: ["serve", "--state-dir", "/data", "--allow-all"]
+    environment:
+      ALEXAPROXY_API_KEY: ${ALEXAPROXY_API_KEY:-}
+    expose:
+      - "8787"
+    volumes:
+      # Meta Home explicitly selects alexaproxy state directory /data.
+      # Upstream stores credentials.json inside the selected --state-dir.
+      - alexaproxy-state:/data
+    networks:
+      - provider
+      - egress
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      # Secret runtime value. Keep real value in local/runtime secret config,
+      # never in this source-controlled compose file.
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    networks:
+      - frontend
+      - egress
+    depends_on:
+      - meta-home
+
+networks:
+  frontend:
+    internal: true
+  provider:
+    internal: true
+  control:
+    internal: true
+  egress: {}
+
+volumes:
+  alexaproxy-state:

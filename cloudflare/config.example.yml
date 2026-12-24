@@ -1,0 +1,24 @@
+# Shape reference only. compose.yml does not mount this file.
+#
+# The Compose cloudflared service runs `tunnel --no-autoupdate run` with
+# CLOUDFLARE_TUNNEL_TOKEN. Ingress for that remotely managed tunnel is set in
+# the Cloudflare Zero Trust dashboard, not here.
+#
+# Dashboard public-hostname service URL, using Compose DNS on the frontend
+# network:
+#
+#   http://meta-home:8080
+#
+# Do not send the tunnel to alexaproxy, to port 8787, or to 127.0.0.1.
+# 127.0.0.1 inside the cloudflared container is that container, not meta-home.
+#
+# The locally managed example below shows the same route. It is not the
+# runtime config.
+
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: /home/meta-home/.cloudflared/REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  - hostname: meta-home.example.com
+    service: http://meta-home:8080
+  - service: http_status:404

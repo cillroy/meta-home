@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#011A4F</color>
+    <color name="canvas_glow">#F8E6D6</color>
+    <color name="canvas_shade">#E6DFD2</color>
+    <color name="surface">#EBE4D8</color>
+    <color name="surface_container">#F7F3EB</color>
+    <color name="surface_container_high">#FFFCF6</color>
+    <color name="composer_dock">#FAE8DC</color>
+    <color name="composer_dock_stroke">#D2B9A3</color>
+    <color name="on_surface">#1B1714</color>
+    <color name="on_surface_variant">#5E564C</color>
+    <color name="primary">#B55224</color>
+    <color name="on_primary">#FFF8F4</color>
+    <color name="primary_container">#F6D9C8</color>
+    <color name="on_primary_container">#3E1C0C</color>
+    <color name="secondary">#5C534A</color>
+    <color name="on_secondary">#FFF8F4</color>
+    <color name="outline">#D2C9BC</color>
+    <color name="outline_variant">#E4DCD0</color>
+    <color name="error">#9C2F2A</color>
+    <color name="error_container">#F6D4D0</color>
+    <color name="on_error_container">#3E1210</color>
+    <color name="status_live">#1B7A46</color>
+    <color name="update_scrim">#E6EBE4D8</color>
+</resources>

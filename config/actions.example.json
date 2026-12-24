@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "actions": {
+    "porch_lights_on": {
+      "description": "Turn porch lights on",
+      "phrases": ["turn on the porch lights", "porch lights on"],
+      "adapter": "alexa",
+      "target": "REPLACE_WITH_ALEXA_PHRASE e.g. turn on the front porch light",
+      "device": "REPLACE_WITH_ECHO_NAME e.g. Echo Dot Kitchen",
+      "operation": "command",
+      "risk": "low",
+      "confirmationRequired": false,
+      "enabled": true
+    },
+    "porch_lights_off": {
+      "description": "Turn porch lights off",
+      "phrases": ["turn off the porch lights", "porch lights off"],
+      "adapter": "alexa",
+      "target": "REPLACE_WITH_ALEXA_PHRASE e.g. turn off the front porch light",
+      "device": "REPLACE_WITH_ECHO_NAME e.g. Echo Dot Kitchen",
+      "operation": "command",
+      "risk": "low",
+      "confirmationRequired": false,
+      "enabled": true
+    },
+    "good_night": {
+      "description": "Run Alexa Good Night routine",
+      "phrases": ["good night", "run good night"],
+      "adapter": "alexa",
+      "target": "REPLACE_WITH_ALEXA_PHRASE e.g. good night",
+      "device": "REPLACE_WITH_ECHO_NAME",
+      "operation": "command",
+      "risk": "low",
+      "confirmationRequired": false,
+      "enabled": false
+    }
+  }
+}

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="canvas_glow">#2A1B14</color>
+    <color name="canvas_shade">#090908</color>
+    <color name="surface">#100E0C</color>
+    <color name="surface_container">#1C1916</color>
+    <color name="surface_container_high">#26221C</color>
+    <color name="composer_dock">#32251C</color>
+    <color name="composer_dock_stroke">#6A4E38</color>
+    <color name="on_surface">#F4EFE6</color>
+    <color name="on_surface_variant">#B7AFA3</color>
+    <color name="primary">#E8A56A</color>
+    <color name="on_primary">#3A1C0C</color>
+    <color name="primary_container">#5C3016</color>
+    <color name="on_primary_container">#F8E2D4</color>
+    <color name="secondary">#C8BEB2</color>
+    <color name="on_secondary">#1C1916</color>
+    <color name="outline">#3A342C</color>
+    <color name="outline_variant">#2A261F</color>
+    <color name="error">#F0B4AE</color>
+    <color name="error_container">#5C2420</color>
+    <color name="on_error_container">#F8D4D0</color>
+    <color name="status_live">#8ED7AE</color>
+    <color name="update_scrim">#E6100E0C</color>
+</resources>
