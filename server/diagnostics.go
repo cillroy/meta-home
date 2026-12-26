@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 )
@@ -9,12 +10,16 @@ import (
 const providerDiagnosticLimit = 40
 
 type diagnosticActionKey struct{}
+type diagnosticClientKey struct{}
 
 // providerDiagnostic is one recent provider call. It never includes command
 // text, Alexa replies, utterances, Echo serials, tokens, or the unlock voice code.
+// ClientID is the Cloudflare Access service-token client id, which is an
+// identifier rather than a secret.
 type providerDiagnostic struct {
 	At            string `json:"at"`
 	ActionID      string `json:"actionId,omitempty"`
+	ClientID      string `json:"clientId,omitempty"`
 	Call          string `json:"call"`
 	Status        int    `json:"status,omitempty"`
 	Outcome       string `json:"outcome"`
@@ -55,6 +60,21 @@ func diagnosticAction(ctx context.Context) string {
 	}
 	actionID, _ := ctx.Value(diagnosticActionKey{}).(string)
 	return actionID
+}
+
+func withDiagnosticClient(ctx context.Context, clientID string) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, diagnosticClientKey{}, strings.TrimSpace(clientID))
+}
+
+func diagnosticClient(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	clientID, _ := ctx.Value(diagnosticClientKey{}).(string)
+	return clientID
 }
 
 func (d *providerDiagnostics) add(event providerDiagnostic) {
@@ -99,6 +119,7 @@ func (p *alexaproxyAdapter) recordDiagnostic(ctx context.Context, actionID, call
 	}
 	p.diag.add(providerDiagnostic{
 		ActionID:      actionID,
+		ClientID:      diagnosticClient(ctx),
 		Call:          call,
 		Status:        status,
 		Outcome:       outcome(err),

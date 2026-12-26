@@ -221,6 +221,7 @@ func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) execute(ctx context.Context, req executeRequest, clientID string) (int, []byte) {
+	ctx = withDiagnosticClient(ctx, clientID)
 	a, ok := s.currentCatalog().Actions[req.ActionID]
 	if !ok {
 		return errorBody(http.StatusNotFound, req.RequestID, "unknown_action", "That action isn't available.")
@@ -277,7 +278,7 @@ func (s *Server) execute(ctx context.Context, req executeRequest, clientID strin
 	start := s.now()
 	err := s.runProvider(ctx, a)
 	slog.Info("action executed", "requestId", req.RequestID, "actionId", a.ID, "source", req.Source,
-		"outcome", outcome(err), "latencyMs", s.now().Sub(start).Milliseconds())
+		"clientId", clientID, "outcome", outcome(err), "latencyMs", s.now().Sub(start).Milliseconds())
 
 	switch {
 	case err == nil:

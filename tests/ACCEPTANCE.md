@@ -76,7 +76,7 @@ Evidence for checked items is summarized in [Evidence Log](#evidence-log) at the
 - [ ] Visual builder row toggles include on, off, lock, unlock, open, and close, the expanded phrase row shows only the directions that are turned on, and a newer server build is shown on the main admin screen.
 - [ ] Admin UI clearly identifies device-status answers as unsupported until the provider returns verified smart-home state.
 - [ ] Browser admin cannot execute arbitrary Alexa text or bypass the server action allow-list.
-- [ ] `/admin` shows recent redacted provider command and history results, including HTTP 502 and a redacted error, can copy that list, and omits command text, Alexa replies, serials, tokens, and the unlock voice code.
+- [ ] `/admin` shows recent redacted provider command and history results, including HTTP 502, a redacted error, and the Cloudflare client ID that sent the command, can copy that list, and omits command text, Alexa replies, serials, tokens, and the unlock voice code.
 - [ ] Cloudflare browser access does not authorize ordinary action execution without an allow-listed service-token client identity.
 - [ ] Alexa smart-home devices/groups are not claimed as auto-discovered by the editor.
 

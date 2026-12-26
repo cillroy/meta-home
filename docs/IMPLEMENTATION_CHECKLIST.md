@@ -330,7 +330,7 @@ The operator approved this on 2026-12-16. The server catalog can store these act
 - [ ] `/admin` settings can turn automatic server updates on or off. The setting stays off until enabled, persists on the host, and Android never receives it.
 - [x] Alexa actually locks and unlocks the named front door. Evidence E18: the operator watched the deadbolt move after glasses unlock and lock. Open and close were not part of that run.
 - [ ] A glasses session speaks the yes prompt and accepts only yes or confirm. E18 recorded a spoken yes for unlock and lock. A rejected or missing yes was not repeated.
-- [ ] `/admin` shows a short redacted list of recent provider `command` and `history` calls, including HTTP status and a redacted error, and can copy that list. The list omits command text, Alexa replies, serials, tokens, and the unlock voice code. alexaproxy stays private.
+- [ ] `/admin` shows a short redacted list of recent provider `command` and `history` calls, including HTTP status, the Cloudflare client ID that sent the command, and a redacted error, and can copy that list. The list omits command text, Alexa replies, serials, tokens, and the unlock voice code. alexaproxy stays private.
 
 ## 22. Phase Completion
 

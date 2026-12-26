@@ -59,6 +59,7 @@ func (f *fakeAdapter) recordDiagnostic(ctx context.Context, actionID, call strin
 	}
 	f.diag.add(providerDiagnostic{
 		ActionID: actionID,
+		ClientID: diagnosticClient(ctx),
 		Call:     call,
 		Status:   status,
 		Outcome:  outcome(err),
@@ -413,6 +414,23 @@ func TestIdempotencyRejectsReusingRequestForDifferentEcho(t *testing.T) {
 	}
 	if ad.calls != 1 {
 		t.Fatalf("adapter called %d times", ad.calls)
+	}
+}
+
+func TestExecuteRecordsCloudflareClientIDInDiagnostics(t *testing.T) {
+	ad := &fakeAdapter{}
+	srv := NewServer(ServerConfig{
+		Catalog: mustCatalog(t), Adapter: ad, Version: "test",
+		AllowedClientIDs: []string{"client-1"},
+	})
+	rec := httptest.NewRecorder()
+	srv.Routes().ServeHTTP(rec, execReq(id1, "porch_lights_on"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("got %d %s", rec.Code, rec.Body)
+	}
+	events := srv.diagnostics.list()
+	if len(events) == 0 || events[0].ClientID != "client-1" || events[0].ActionID != "porch_lights_on" || events[0].Call != "command" {
+		t.Fatalf("events=%+v", events)
 	}
 }
 

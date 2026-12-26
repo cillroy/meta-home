@@ -1516,6 +1516,7 @@
       event.at || "",
       event.call || "provider",
       event.actionId || "",
+      event.clientId || "",
       event.status ? `HTTP ${event.status}` : "",
       event.outcome || "",
     ].filter(Boolean);
@@ -1550,6 +1551,7 @@
         event.at || "",
         event.call || "provider",
         event.actionId || "",
+        event.clientId || "",
         event.status ? `HTTP ${event.status}` : "",
         event.outcome || "",
       ].filter(Boolean);

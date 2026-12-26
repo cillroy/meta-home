@@ -82,6 +82,7 @@ func TestAdminCatalogRequiresAllowlistedCloudflareIdentity(t *testing.T) {
 		!strings.Contains(pageRec.Body.String(), `id="provider-diagnostics"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="diagnostics-list"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="copy-diagnostics"`) ||
+		!strings.Contains(pageRec.Body.String(), "Cloudflare client ID") ||
 		strings.Contains(pageRec.Body.String(), "{{META_HOME_VERSION}}") ||
 		!strings.Contains(pageRec.Body.String(), "Visual builder") ||
 		!strings.Contains(pageRec.Body.String(), `id="settings-panel"`) ||
@@ -370,6 +371,7 @@ func TestAdminCanSaveUnlockVoiceCodeWithoutReturningIt(t *testing.T) {
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "1357") ||
 		!strings.Contains(rec.Body.String(), `savedMask = "****"`) ||
 		!strings.Contains(rec.Body.String(), `copy-diagnostics`) ||
+		!strings.Contains(rec.Body.String(), `event.clientId`) ||
 		!strings.Contains(rec.Body.String(), `autoUpdate`) ||
 		!strings.Contains(rec.Body.String(), `navigator.clipboard`) ||
 		!strings.Contains(rec.Body.String(), `rowAction(phrasesButton, "Phrases")`) ||
@@ -489,6 +491,9 @@ func TestAdminDiagnosticsRequireAllowlistedIdentityAndOmitSecrets(t *testing.T) 
 	if len(parsed.Events) == 0 || parsed.Events[0].Call != "history" || parsed.Events[0].Status != 502 ||
 		!strings.Contains(parsed.Events[0].ProviderError, "[redacted]") {
 		t.Fatalf("events=%+v", parsed.Events)
+	}
+	if strings.Contains(body, "client-secret") || strings.Contains(strings.ToLower(body), "token") {
+		t.Fatalf("diagnostics leaked a credential: %s", body)
 	}
 
 	client := httptest.NewRequest(http.MethodGet, "/v1/actions", nil)
