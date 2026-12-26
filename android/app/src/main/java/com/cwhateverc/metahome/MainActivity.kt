@@ -56,6 +56,7 @@ class MainActivity : AppCompatActivity() {
     private var askedForConnection = false
     private var permissionRequestPending = false
     private var executingVoiceCommand = false
+    private var queuedExecute: QueuedExecute? = null
     private var updatingEchoDevices = false
     private var userPickingEcho = false
     private var composerExpanded = false
@@ -972,6 +973,12 @@ class MainActivity : AppCompatActivity() {
         usePending: Boolean = false,
     ) {
         if (PlayUpdate.blocksApp(playUpdatePhase)) return
+        if (executingVoiceCommand) {
+            queuedExecute = QueuedExecute(actionId, spoken, confirmationId, usePending)
+            Log.i(VOICE_TAG, "action_queued actionId=$actionId")
+            speakProgress(getString(R.string.wearable_queued))
+            return
+        }
         val token = confirmationId ?: if (usePending) confirmationFor(actionId) else {
             pendingConfirmation = null
             null
@@ -989,6 +996,8 @@ class MainActivity : AppCompatActivity() {
             report("Set up the Meta Home connection first", command = true)
             return
         }
+        executingVoiceCommand = true
+        speakProgress(getString(R.string.wearable_sending))
         binding.run.isEnabled = false
         binding.collapsedSend.isEnabled = false
         val api = MetaHomeApi(connection.baseUrl, connection.clientId, connection.clientSecret)
@@ -1030,8 +1039,21 @@ class MainActivity : AppCompatActivity() {
                     executingVoiceCommand = false
                 }
             }
+            executingVoiceCommand = false
+            val queued = queuedExecute
+            queuedExecute = null
+            if (queued != null) {
+                execute(queued.actionId, queued.spoken, queued.confirmationId, queued.usePending)
+            }
         }
     }
+
+    private data class QueuedExecute(
+        val actionId: String,
+        val spoken: String,
+        val confirmationId: String?,
+        val usePending: Boolean,
+    )
 
     private fun missedCommandReply(heard: String): String {
         val suggestion = PhraseNormalizer.examplePhrase(heard, availableActions)
@@ -1041,6 +1063,10 @@ class MainActivity : AppCompatActivity() {
         }
         if (heard.isEmpty()) return getString(R.string.wearable_not_understood_try_only, suggestion)
         return getString(R.string.wearable_not_understood_try, heard, suggestion)
+    }
+
+    private fun speakProgress(text: String) {
+        speech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "meta-home-progress")
     }
 
     private fun report(text: String, command: Boolean = false) {

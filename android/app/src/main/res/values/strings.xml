@@ -5,6 +5,9 @@
     <string name="phrase_hint">Say a home command</string>
     <string name="run">Send</string>
     <string name="section_glasses">Glasses</string>
+    <string name="ready_greeting">Say Ready after Hey Meta</string>
+    <string name="ready_greeting_help">Haven says Ready when it is connected and waiting for a command. Turn this off to start listening immediately.</string>
+    <string name="wearable_ready">Ready</string>
     <string name="section_commands">Commands</string>
     <string name="jump_recent">Recent</string>
     <string name="jump_commands">Jump to commands</string>
@@ -71,6 +74,8 @@
     <string name="voice_service_channel">Home commands</string>
     <string name="voice_service_title">Meta Home is listening</string>
     <string name="wearable_evaluating">Checking that command...</string>
+    <string name="wearable_sending">Sending</string>
+    <string name="wearable_queued">One moment</string>
     <string name="wearable_not_understood">I didn\'t understand</string>
     <string name="wearable_not_understood_heard">I didn\'t understand. Heard: %1$s</string>
     <string name="wearable_not_understood_try">I didn\'t understand. Heard: %1$s. Try %2$s.</string>

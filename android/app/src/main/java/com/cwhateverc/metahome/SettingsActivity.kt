@@ -42,6 +42,10 @@ class SettingsActivity : AppCompatActivity() {
             }
             if (theme != ThemePreference.read(this)) ThemePreference.save(this, theme)
         }
+        binding.readyGreeting.isChecked = GreetingPreference.enabled(this)
+        binding.readyGreeting.setOnCheckedChangeListener { _, checked ->
+            if (checked != GreetingPreference.enabled(this)) GreetingPreference.save(this, checked)
+        }
         val store = CredentialStore(this)
         store.read()?.let { saved ->
             binding.baseUrl.setText(saved.baseUrl)

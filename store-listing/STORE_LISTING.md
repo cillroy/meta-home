@@ -1,56 +1,61 @@
 # Meta Home - Google Play Store Listing
 
 ## App identity
-- App name: Meta Home
+- Play / Android app name: Meta Home
+- Glasses launch name: Haven
 - Android package: `com.cwhateverc.metahome`
 - Release target: Google Play internal testing track
 - Primary language: English (United States)
+- Play Console website: https://github.com/cillroy/meta-home
+
+The Android launcher and Play listing use **Meta Home**. Meta AI matches the Wearables Developer Center product-listing app name, which is **Haven**. After glasses registration, Meta Home tells the wearer to say **"Hey Meta, open Haven"**. Current Meta voice-invocation documentation (checked 2026-12-24) describes the vendor phrase as **"Hey Meta, start {YOUR APP NAME}"**. Whether Meta AI also accepts **open Haven** is unverified on the glasses.
 
 ## Short description
-Hands-free smart home control with your Ray-Ban Meta glasses.
+Hands-free Alexa home control from supported Meta glasses.
 
 ## Full description
-Meta Home gives you simple, hands-free control of your smart home from supported Meta glasses.
+Meta Home is a personal Android companion for supported Meta AI glasses. Keep the phone in your pocket, launch the app from the glasses, and speak an approved home command.
 
-Start Meta Home from your glasses, speak a command, and control supported devices and routines through your existing Alexa and SmartThings setup without taking your phone out of your pocket.
+On the glasses, say "Hey Meta, open Haven" after Meta Home is registered in the Meta AI app. Haven is the glasses launch name. The Android app is Meta Home.
 
 **Voice-first home control**
-Control supported lights and routines with natural voice commands and receive an audible confirmation when the action completes.
+Speak a saved command such as turning on porch lights or running a routine. Meta Home matches the phrase to an allow-listed action and plays a short confirmation when the action finishes.
 
-**Works with your existing smart home**
-Meta Home is designed to work with the Alexa and SmartThings setup you already use rather than requiring you to rebuild your smart home in another platform.
+**Works with the Alexa setup you already use**
+Meta Home sends approved actions to your home server, which asks Alexa to run the matching device command or routine. Devices already available through Alexa, including SmartThings devices linked in Alexa, can be used without rebuilding your smart home in another app.
 
-**Built for Meta glasses**
-The initial experience is designed around voice control with Ray-Ban Meta Gen 2. Meta Home is also being designed to support the visual capabilities of Meta Ray-Ban Display while keeping the same Android app and home-control backend.
+**Your own home server**
+Meta Home talks to a small server you run at home. Setup instructions and source for that server are at https://github.com/cillroy/meta-home. You can build it yourself or run versioned images from a registry you configure. The phone can reach that server on Wi-Fi or cellular data through a secure Cloudflare connection. The phone app does not talk to Alexa directly.
 
-**Works away from home**
-Meta Home can securely connect your phone to your home server over the internet, allowing supported home controls to work while your phone is on cellular data.
+**Allow-listed commands only**
+The app and glasses can run only the actions you enable on the home server. Unknown phrases fail closed. Lock, unlock, open, and close stay off until you enable them, and those actions ask for a spoken yes before Alexa runs.
 
-**Designed with security in mind**
-Home-control actions use an allow-listed command model rather than exposing unrestricted remote commands. Sensitive credentials remain outside the app's source code.
+Meta Home is an independent application and is not affiliated with or endorsed by Meta, Ray-Ban, Amazon, SmartThings, or Ring. Availability depends on those platforms, your glasses, and your home server.
 
-**Future Display features**
-Future versions are planned to explore visual smart-home controls and camera viewing on Meta Ray-Ban Display, including integration with supported camera providers where their developer APIs and Meta's display capabilities allow it.
-
-Meta Home is an independent application and is not affiliated with or endorsed by Meta, Ray-Ban, Amazon, SmartThings, or Ring. Availability of integrations and features depends on the respective platforms and APIs.
+## Meta Wearables Developer Center copy
+- App name: Haven
+- Short description (65 characters max): Hands-free Alexa home control from Meta glasses.
+- About this app: use the Play full description above.
 
 ## Google Play image requirements
-According to Google Play's current preview-asset documentation:
-- App icon: 512 x 512 px, 32-bit PNG with alpha, maximum 1024 KB.
+According to Google Play's current preview-asset documentation (checked 2026-12-24):
+- App icon: 512 x 512 px, 32-bit PNG with alpha, maximum 1024 KB. Upload a full square; Play applies the mask.
 - Feature graphic: 1024 x 500 px, JPEG or 24-bit PNG with no alpha.
-- Phone screenshots: 2-8 images; PNG or JPEG, up to 8 MB each, with sides between 320 px and 3840 px. 9:16 portrait or 16:9 landscape are supported.
+- Phone screenshots: 2-8 images; PNG or JPEG, up to 8 MB each, with sides between 320 px and 3840 px. Prefer 1080 x 1920 portrait captures from the real app.
 
-## Planned asset set
-- `images/app-icon.png` - final 512 x 512 Play Store icon.
-- `images/feature-graphic.png` - final 1024 x 500 feature graphic.
-- `images/phone-01-connect.png` - connection/setup screen.
-- `images/phone-02-voice.png` - voice-control screen.
-- `images/phone-03-home.png` - home/device overview.
-- `images/phone-04-camera.png` - future Display camera experience; do not upload until this functionality exists in the tested app.
-- `images/phone-05-remote.png` - connectivity/status screen.
+## Current asset set
+- `images/icon-512x512.png` - Play Store icon.
+- `images/icon-1024x1024.png` - source icon artwork.
+- `images/feature-graphic.png` - 1024 x 500 feature graphic.
+- `images/phone-01-home.png` - home screen.
+- `images/phone-02-devices.png` - all devices / pin screen.
+- `images/phone-03-settings.png` - settings, with connection secrets omitted.
+- `images/phone-04-glasses.png` - glasses connection card on the home screen.
+
+Use screenshots captured from the tested Android app. Upload only images that match the current app, omit camera screens, and keep credentials out of every listing image.
 
 ## Meta Wearables Developer Center
-Exports that match this artwork, at the Developer Center product-listing sizes, are in `meta-developer-center/`. See that folder's README for which file goes in which field.
+Exports at the Developer Center product-listing sizes are in `meta-developer-center/`. See that folder's README for which file goes in which field.
 
 ## Publishing caution
-Google recommends that store assets accurately reflect the application's current functionality. Concept images in this folder are design references until matching application functionality exists. Replace concept phone screenshots with captures from the real application before a public Play Store release.
+Google recommends that store assets accurately reflect the application's current functionality. Upload these real captures. After replacing Developer Center images or setting the listing name to Haven, create a new integration version and assign it to the testing channel.

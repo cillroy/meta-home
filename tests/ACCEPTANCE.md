@@ -89,6 +89,9 @@ Evidence for checked items is summarized in [Evidence Log](#evidence-log) at the
 ## 5. Rate Limiting
 
 - [x] Ordinary use succeeds under expected command rate.
+- [ ] A second command sent while the first is still running waits and then returns its own result, instead of failing as unreachable.
+- [ ] While a command is being sent or retried, Haven says "Sending". If a second phone command is waiting, Haven says "One moment".
+- [ ] An ordinary command that Amazon rate-limits is retried, and a persistent rate limit still fails closed.
 - [ ] Excessive requests trigger the configured rate limit.
 - [ ] Rate limiting does not bypass authentication/action authorization.
 - [ ] Rate-limit response follows the public error contract.
@@ -283,6 +286,7 @@ For each runtime access path:
 - [ ] A glasses voice command leaves the Say a home command field empty and scrolls the main screen to the latest command sent.
 - [ ] Server connection status appears as a dot on the Meta Home header row. Tapping that status opens Settings and shows the service details.
 - [ ] Routine service details, including app version and refresh, live in Settings. The main screen shows service information when the server is offline.
+- [ ] Settings can turn the glasses ready greeting on or off, and the choice stays after the app is reopened.
 - [ ] When a Play update is available or in progress, a full-screen modal covers Meta Home, shows a spinner and rotating cheeky comments during the update, and blocks other app activity until the update finishes.
 - [ ] Connection settings are reachable from the top-right settings icon.
 - [ ] Main-screen content clears the system bars, and long action lists show a persistent scrollbar and can scroll to every action.
@@ -312,6 +316,7 @@ Before marking complete:
 - [x] Current registration flow reaches `REGISTERED` on the physical test device (E13).
 - [ ] Voice-invocation stream reaches `STARTED` and the `LaunchApp` callback is acknowledged.
 - [ ] DAT Speech starts, transcribes a supported phrase, and returns a final transcription.
+- [ ] After "Hey Meta, open Haven", Haven says "Ready" when the greeting is on, then listens for a command. With the greeting off, listening starts without that prompt.
 - [x] A harmless allow-listed home action succeeds through the full wearable-to-backend path (E15: locked phone, screen off, "turn on kitchen").
 - [ ] Session lifecycle works.
 - [ ] Supported microphone/audio input works.

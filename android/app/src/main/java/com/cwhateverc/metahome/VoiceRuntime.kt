@@ -54,6 +54,7 @@ internal class VoiceRuntime(private val app: MetaHomeApplication) {
     private var availableActions: List<HomeAction> = emptyList()
     private var actionsLoaded = false
     private var pendingPhrase: String? = null
+    private var pendingReadyGreeting = false
     private var pendingConfirmation: PendingConfirmation? = null
     private var lastHeard = ""
     private var spoken: TextToSpeech? = null
@@ -176,6 +177,7 @@ internal class VoiceRuntime(private val app: MetaHomeApplication) {
                             val acknowledged = invocation.responseHandle.sendSuccess(null)
                             Log.i(VOICE_TAG, "launch_app_invocation_acknowledged=$acknowledged")
                             if (acknowledged) {
+                                pendingReadyGreeting = GreetingPreference.enabled(app)
                                 startSpeechSession()
                             } else {
                                 holdAwake(false)
@@ -207,8 +209,8 @@ internal class VoiceRuntime(private val app: MetaHomeApplication) {
                     val currentSpeech = speechCapability
                     if (currentSpeech == null) {
                         requestMicrophonePermission(currentSession)
-                    } else if (currentSpeech.state.value == SpeechState.STOPPED) {
-                        startSpeech(currentSpeech)
+                    } else {
+                        startListeningOrGreet(currentSpeech)
                     }
                 }
                 DeviceSessionState.STOPPED -> {
@@ -300,7 +302,7 @@ internal class VoiceRuntime(private val app: MetaHomeApplication) {
         if (session !== activeSession) return
         val currentSpeech = speechCapability
         if (currentSpeech != null) {
-            if (currentSpeech.state.value == SpeechState.STOPPED) startSpeech(currentSpeech)
+            startListeningOrGreet(currentSpeech)
             return
         }
         activeSession.addSpeech()
@@ -314,7 +316,9 @@ internal class VoiceRuntime(private val app: MetaHomeApplication) {
                             when (state) {
                                 SpeechState.STARTED -> {
                                     speechReachedStarted = true
-                                    if (!executingVoiceCommand) {
+                                    if (pendingReadyGreeting) {
+                                        startListeningOrGreet(newSpeech)
+                                    } else if (!executingVoiceCommand) {
                                         showStatus(app.getString(R.string.wearable_listening))
                                     }
                                 }
@@ -364,13 +368,46 @@ internal class VoiceRuntime(private val app: MetaHomeApplication) {
                         }
                     }
                 }
-                startSpeech(newSpeech)
+                startListeningOrGreet(newSpeech)
             }
             .onFailure { error, _ ->
                 Log.e(VOICE_TAG, "speech_attach_failed=${error.description}")
                 showStatus(app.getString(R.string.wearable_error, error.description))
                 holdAwake(false)
             }
+    }
+
+    private fun startListeningOrGreet(capability: Speech) {
+        if (pendingReadyGreeting) {
+            if (capability.state.value != SpeechState.STARTED) {
+                startSpeech(capability)
+                return
+            }
+            resumeListeningAfterReply = true
+            capability.stop()
+            beginReadyGreeting()
+            return
+        }
+        if (capability.state.value == SpeechState.STOPPED) startSpeech(capability)
+    }
+
+    private fun beginReadyGreeting() {
+        pendingReadyGreeting = false
+        Log.i(VOICE_TAG, "ready_greeting_requested")
+        showStatus(app.getString(R.string.wearable_listening))
+        ensureSpoken()
+        resumeListeningAfterReply = true
+        releaseAwakeAfterReply = false
+        val queued = spoken?.speak(
+            app.getString(R.string.wearable_ready),
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            "meta-home-runtime",
+        )
+        if (queued != TextToSpeech.SUCCESS) {
+            resumeListeningAfterReply = false
+            continueListening()
+        }
     }
 
     private fun startSpeech(capability: Speech) {
@@ -477,6 +514,7 @@ internal class VoiceRuntime(private val app: MetaHomeApplication) {
         val savedEchoId = app.getSharedPreferences("meta_home", Context.MODE_PRIVATE)
             .getString("selected_echo_id", null)
         val api = MetaHomeApi(connection.baseUrl, connection.clientId, connection.clientSecret)
+        speakProgress(app.getString(R.string.wearable_sending))
         scope.launch {
             val devices = withContext(Dispatchers.IO) { runCatching { api.devices() }.getOrNull() }
             val inventory = devices as? CallResult.Devices
@@ -534,6 +572,12 @@ internal class VoiceRuntime(private val app: MetaHomeApplication) {
         }
         if (heard.isEmpty()) return app.getString(R.string.wearable_not_understood_try_only, suggestion)
         return app.getString(R.string.wearable_not_understood_try, heard, suggestion)
+    }
+
+    private fun speakProgress(text: String) {
+        showStatus(text)
+        ensureSpoken()
+        spoken?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "meta-home-progress")
     }
 
     private fun report(text: String, resumeListening: Boolean = false, command: Boolean = false) {

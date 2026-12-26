@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 const maxActionConfigBytes = 1 << 20
@@ -218,9 +217,9 @@ func (s *Server) handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) writeAdminSettings(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), s.providerWait())
 	defer cancel()
-	devices, err := s.cfg.Adapter.Devices(ctx)
+	devices, err := s.providerDevices(ctx)
 	if err != nil {
 		status := http.StatusBadGateway
 		message := "Alexa didn't respond."
@@ -282,9 +281,9 @@ func (s *Server) replaceAdminSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if defaultDeviceID != "" {
-			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+			ctx, cancel := context.WithTimeout(r.Context(), s.providerWait())
 			defer cancel()
-			devices, err := s.cfg.Adapter.Devices(ctx)
+			devices, err := s.providerDevices(ctx)
 			if err != nil {
 				status := http.StatusBadGateway
 				message := "Alexa didn't respond."

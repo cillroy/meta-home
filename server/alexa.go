@@ -268,7 +268,8 @@ func (p *alexaproxyAdapter) Devices(ctx context.Context) ([]EchoDevice, error) {
 	}
 
 	var upstreamError struct {
-		LoginRequired bool `json:"login_required"`
+		LoginRequired bool   `json:"login_required"`
+		Error         string `json:"error"`
 	}
 	_ = json.Unmarshal(raw, &upstreamError)
 	if upstreamError.LoginRequired {
@@ -276,6 +277,9 @@ func (p *alexaproxyAdapter) Devices(ctx context.Context) ([]EchoDevice, error) {
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden ||
 		resp.StatusCode >= http.StatusInternalServerError || resp.StatusCode != http.StatusOK {
+		if providerRateLimited(strings.TrimSpace(upstreamError.Error)) {
+			return nil, ErrProviderRateLimited
+		}
 		return nil, ErrProviderUnavailable
 	}
 

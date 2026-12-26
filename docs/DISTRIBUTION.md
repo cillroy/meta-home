@@ -25,7 +25,7 @@ Responsibilities include:
 - Android mobile app configuration;
 - Wearables Application ID for registration outside Developer Mode;
 - capability permissions relevant to the implementation;
-- product/app name and icon;
+- product/app name and icon (glasses listing name Haven; Play/Android name Meta Home);
 - integration versions;
 - private release channels/testers.
 

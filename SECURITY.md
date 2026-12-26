@@ -127,6 +127,8 @@ Apply practical rate limiting at the Meta Home application boundary even when Cl
 
 Rate limiting should prevent accidental/abusive command floods without making ordinary home control unreliable.
 
+A second command that arrives while Alexa is still handling the first one waits for that provider conversation to finish. Amazon `429` means the call was not accepted, so Meta Home may retry that same call. Waiting and retrying must not skip authentication, the allow-list, or confirmation.
+
 Exact thresholds should be chosen and tested during implementation rather than fabricated in this document.
 
 ## Secrets

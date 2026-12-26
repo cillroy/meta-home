@@ -7,12 +7,13 @@ Meta Home is a personal-use Android application and containerized home service f
 The intended interaction is simple:
 
 1. Start Meta Home from compatible Meta AI glasses.
-2. Speak a supported home-control command.
-3. The Android app normalizes the phrase to an allow-listed action ID.
-4. The phone sends the action through Cloudflare to the Meta Home API.
-5. Meta Home validates the request and passes the approved action through `AlexaAdapter` to the private `alexaproxy` service.
-6. Alexa executes the corresponding device command or routine.
-7. Meta Home returns a short audible success or failure response.
+2. When the ready greeting is on, Haven says "Ready" and then listens. Settings can turn that greeting off.
+3. Speak a supported home-control command.
+4. The Android app normalizes the phrase to an allow-listed action ID.
+5. The phone sends the action through Cloudflare to the Meta Home API. Haven says "Sending" while that happens. If another command is still running, Haven says "One moment" and then sends the waiting command.
+6. Meta Home validates the request and passes the approved action through `AlexaAdapter` to the private `alexaproxy` service.
+7. Alexa executes the corresponding device command or routine.
+8. Meta Home returns a short audible success or failure response.
 
 > **Status:** architecture and implementation stage. Vendor-specific SDK/API behavior must be verified against current documentation during implementation.
 
@@ -268,7 +269,7 @@ The editor validates the full catalog before saving it atomically to the host-mo
 
 This is an explicit action catalog, not automatic Alexa smart-home inventory discovery. The current alexaproxy API lists Echo speakers but does not document listing Alexa lights, switches, or groups, or returning smart-home device state. Define each approved action with a unique ID, unique spoken phrases, and a fixed Alexa target. For an on/off, lock, unlock, open, or close phrase, the app also accepts the other word orders of that same saved name, with or without “the”: “turn on kitchen”, “turn kitchen on”, and “kitchen on” are one command. “Lock the front door” and “front door lock” are one command when that action is enabled. The app never sends arbitrary Alexa text. The visual builder supports on/off commands, and optional lock, unlock, open, and close commands. Each of those directions has its own row toggle, and the expanded row shows spoken phrases for the directions that are turned on. A newer published server build also appears on the main admin screen. It does not claim to provide device-status answers.
 
-The Android home screen groups enabled actions by device above recent commands. Jump controls move to Commands or Recent commands. Scrolling shrinks the header, jump bar, and command rows. Commands and recent commands show operation icons. A glasses or typed command is added as the newest recent command, and the home screen scrolls that list into view. **See all** opens the full list so you can pin actions, change pin order, run a command, or reset the home view. Pins stay on that phone. Voice commands still match every enabled action, including actions that are not pinned.
+The Android home screen groups enabled actions by device above recent commands. Settings can turn the glasses ready greeting on or off. When it is on, Haven says "Ready" after "Hey Meta, open Haven" and then listens. Jump controls move to Commands or Recent commands. Scrolling shrinks the header, jump bar, and command rows. Commands and recent commands show operation icons. A glasses or typed command is added as the newest recent command, and the home screen scrolls that list into view. **See all** opens the full list so you can pin actions, change pin order, run a command, or reset the home view. Pins stay on that phone. Voice commands still match every enabled action, including actions that are not pinned.
 
 Lock, unlock, open, and close stay off until you enable that direction. The first request does not reach Alexa. The glasses ask for yes, and only that confirmation sends the command. Alarm disarm and purchases remain excluded.
 

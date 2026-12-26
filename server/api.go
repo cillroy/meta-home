@@ -35,6 +35,7 @@ type ServerConfig struct {
 	UpgraderURL        string
 	UpgraderToken      string
 	UnlockReplyWait    time.Duration
+	ProviderWait       time.Duration
 }
 
 type Server struct {
@@ -54,6 +55,9 @@ type Server struct {
 	autoUpdateMu   sync.Mutex
 	autoFailedFor  string
 	autoFailedAt   time.Time
+	providerGate   chan struct{}
+	healthMu       sync.Mutex
+	lastHealth     ProviderHealth
 }
 
 func NewServer(cfg ServerConfig) *Server {
@@ -77,6 +81,7 @@ func NewServer(cfg ServerConfig) *Server {
 			},
 		},
 		autoUpdateKick: make(chan struct{}, 1),
+		providerGate:   make(chan struct{}, 1),
 	}
 	s.diagnostics = newProviderDiagnostics(providerDiagnosticLimit, func() time.Time { return s.now() })
 	if sink, ok := cfg.Adapter.(diagnosticSink); ok {
@@ -117,7 +122,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"version":  s.cfg.Version,
 		"buildId":  s.cfg.BuildID,
 		"commit":   s.cfg.CommitSHA,
-		"provider": s.cfg.Adapter.Health(ctx),
+		"provider": s.providerHealth(ctx),
 	})
 }
 
@@ -139,10 +144,10 @@ func (s *Server) handleActions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), s.providerWait())
 	defer cancel()
 
-	devices, err := s.cfg.Adapter.Devices(ctx)
+	devices, err := s.providerDevices(ctx)
 	if err != nil {
 		status := http.StatusBadGateway
 		message := "Alexa didn't respond."
@@ -241,8 +246,12 @@ func (s *Server) execute(ctx context.Context, req executeRequest, clientID strin
 	if targetID == "" && strings.TrimSpace(a.Device) == "" {
 		targetID = s.currentSettings().DefaultDeviceID
 	}
+	if err := s.acquireProvider(ctx); err != nil {
+		return errorBody(http.StatusBadGateway, req.RequestID, "alexa_unavailable", "Alexa didn't respond.")
+	}
+	defer s.releaseProvider()
 	if targetID != "" {
-		devices, err := s.cfg.Adapter.Devices(ctx)
+		devices, err := s.providerDevicesLocked(ctx)
 		if err != nil {
 			if errors.Is(err, ErrProviderAuthRequired) {
 				return errorBody(http.StatusServiceUnavailable, req.RequestID, "alexa_unavailable", "Alexa sign-in needs attention.")
@@ -292,7 +301,7 @@ func (s *Server) execute(ctx context.Context, req executeRequest, clientID strin
 func (s *Server) runProvider(ctx context.Context, a Action) error {
 	ctx = withDiagnosticAction(ctx, a.ID)
 	if !strings.HasSuffix(a.ID, "_unlock") {
-		return s.cfg.Adapter.Execute(ctx, a)
+		return s.executeWithRateLimitRetry(ctx, a)
 	}
 	code := s.currentSettings().UnlockVoiceCode
 	text, ok := unlockCommandText(a.Target, code)
@@ -396,6 +405,105 @@ func (s *Server) unlockRateLimitWait(attempt int) time.Duration {
 		return time.Millisecond
 	}
 	return time.Duration(attempt) * 2 * time.Second
+}
+
+func (s *Server) providerWait() time.Duration {
+	if s.cfg.ProviderWait > 0 {
+		return s.cfg.ProviderWait
+	}
+	return 45 * time.Second
+}
+
+func (s *Server) acquireProvider(ctx context.Context) error {
+	select {
+	case s.providerGate <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (s *Server) tryAcquireProvider() bool {
+	select {
+	case s.providerGate <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Server) releaseProvider() {
+	select {
+	case <-s.providerGate:
+	default:
+	}
+}
+
+func (s *Server) providerHealth(ctx context.Context) ProviderHealth {
+	if !s.tryAcquireProvider() {
+		s.healthMu.Lock()
+		cached := s.lastHealth
+		s.healthMu.Unlock()
+		if cached != "" {
+			return cached
+		}
+		return ProviderOK
+	}
+	defer s.releaseProvider()
+	health := s.cfg.Adapter.Health(ctx)
+	s.healthMu.Lock()
+	s.lastHealth = health
+	s.healthMu.Unlock()
+	return health
+}
+
+func (s *Server) providerDevices(ctx context.Context) ([]EchoDevice, error) {
+	if err := s.acquireProvider(ctx); err != nil {
+		return nil, ErrProviderTimeout
+	}
+	defer s.releaseProvider()
+	return s.providerDevicesLocked(ctx)
+}
+
+func (s *Server) providerDevicesLocked(ctx context.Context) ([]EchoDevice, error) {
+	const maxAttempts = 3
+	var devices []EchoDevice
+	var err error
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		devices, err = s.cfg.Adapter.Devices(ctx)
+		if err == nil || !errors.Is(err, ErrProviderRateLimited) || attempt == maxAttempts {
+			return devices, err
+		}
+		slog.Info("device list rate limited")
+		timer := time.NewTimer(s.unlockRateLimitWait(attempt))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ErrProviderTimeout
+		case <-timer.C:
+		}
+	}
+	return devices, err
+}
+
+func (s *Server) executeWithRateLimitRetry(ctx context.Context, a Action) error {
+	const maxAttempts = 3
+	var err error
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		err = s.cfg.Adapter.Execute(ctx, a)
+		if err == nil || !errors.Is(err, ErrProviderRateLimited) || attempt == maxAttempts {
+			return err
+		}
+		slog.Info("command rate limited", "actionId", a.ID)
+		timer := time.NewTimer(s.unlockRateLimitWait(attempt))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ErrProviderTimeout
+		case <-timer.C:
+		}
+	}
+	return err
 }
 
 // commandUnlockText sends the catalog unlock phrase together with the stored

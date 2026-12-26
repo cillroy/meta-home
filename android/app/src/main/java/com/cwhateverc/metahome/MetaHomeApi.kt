@@ -56,7 +56,7 @@ internal class MetaHomeApi(
         try {
             connection.requestMethod = method
             connection.connectTimeout = 10_000
-            connection.readTimeout = if (method == "POST" && path == "/v1/actions/execute") 65_000 else 20_000
+            connection.readTimeout = if (method == "POST" && path == "/v1/actions/execute") 65_000 else 45_000
             connection.setRequestProperty("Accept", "application/json")
             connection.setRequestProperty("CF-Access-Client-Id", clientId)
             connection.setRequestProperty("CF-Access-Client-Secret", clientSecret)

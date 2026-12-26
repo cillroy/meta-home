@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -24,6 +25,7 @@ const testConfig = `{
 
 type fakeAdapter struct {
 	err         error
+	executeErrs []error
 	calls       int
 	lastAction  Action
 	devices     []EchoDevice
@@ -73,8 +75,13 @@ func diagnosticStatus(err error) int {
 func (f *fakeAdapter) Execute(ctx context.Context, a Action) error {
 	f.calls++
 	f.lastAction = a
-	f.recordDiagnostic(ctx, a.ID, "command", diagnosticStatus(f.err), f.err)
-	return f.err
+	err := f.err
+	if len(f.executeErrs) > 0 {
+		err = f.executeErrs[0]
+		f.executeErrs = f.executeErrs[1:]
+	}
+	f.recordDiagnostic(ctx, a.ID, "command", diagnosticStatus(err), err)
+	return err
 }
 
 func (f *fakeAdapter) Ask(ctx context.Context, a Action, text string) (string, error) {
@@ -406,6 +413,84 @@ func TestIdempotencyRejectsReusingRequestForDifferentEcho(t *testing.T) {
 	}
 	if ad.calls != 1 {
 		t.Fatalf("adapter called %d times", ad.calls)
+	}
+}
+
+func TestOrdinaryCommandRetriesWhenAmazonRateLimits(t *testing.T) {
+	ad := &fakeAdapter{executeErrs: []error{ErrProviderRateLimited}}
+	h := NewServer(ServerConfig{
+		Catalog: mustCatalog(t), Adapter: ad, Version: "test",
+		AllowedClientIDs: []string{"client-1"},
+		UnlockReplyWait:  40 * time.Millisecond,
+	}).Routes()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, execReq(id1, "porch_lights_on"))
+	if rec.Code != http.StatusOK || ad.calls != 2 || !strings.Contains(rec.Body.String(), `"accepted":true`) {
+		t.Fatalf("got %d %s calls=%d", rec.Code, rec.Body, ad.calls)
+	}
+}
+
+func TestOrdinaryCommandFailsClosedWhenRateLimitPersists(t *testing.T) {
+	ad := &fakeAdapter{executeErrs: []error{ErrProviderRateLimited, ErrProviderRateLimited, ErrProviderRateLimited}}
+	h := NewServer(ServerConfig{
+		Catalog: mustCatalog(t), Adapter: ad, Version: "test",
+		AllowedClientIDs: []string{"client-1"},
+		UnlockReplyWait:  40 * time.Millisecond,
+	}).Routes()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, execReq(id1, "porch_lights_on"))
+	if rec.Code != http.StatusBadGateway || ad.calls != 3 || strings.Contains(rec.Body.String(), `"accepted":true`) {
+		t.Fatalf("got %d %s calls=%d", rec.Code, rec.Body, ad.calls)
+	}
+}
+
+func TestSecondExecuteWaitsForTheFirstProviderCall(t *testing.T) {
+	ad := &blockingAdapter{
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	h := NewServer(ServerConfig{
+		Catalog: mustCatalog(t), Adapter: ad, Version: "test",
+		AllowedClientIDs:   []string{"client-1"},
+		RateLimitEnabled:   true,
+		RateLimitPerMinute: 30,
+	}).Routes()
+
+	firstDone := make(chan int, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, execReq(id1, "porch_lights_on"))
+		firstDone <- rec.Code
+	}()
+	select {
+	case <-ad.started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first command did not reach the provider")
+	}
+
+	secondDone := make(chan int, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, execReq("22222222-2222-4222-8222-222222222222", "porch_lights_on"))
+		secondDone <- rec.Code
+	}()
+	select {
+	case code := <-secondDone:
+		t.Fatalf("second command finished while the first was still running: %d", code)
+	case <-time.After(50 * time.Millisecond):
+	}
+	if ad.maxConcurrent() != 1 {
+		t.Fatalf("provider calls overlapped: %d", ad.maxConcurrent())
+	}
+	close(ad.release)
+	if code := <-firstDone; code != http.StatusOK {
+		t.Fatalf("first command: %d", code)
+	}
+	if code := <-secondDone; code != http.StatusOK {
+		t.Fatalf("second command: %d", code)
+	}
+	if ad.calls() != 2 || ad.maxConcurrent() != 1 {
+		t.Fatalf("calls=%d maxConcurrent=%d", ad.calls(), ad.maxConcurrent())
 	}
 }
 
@@ -961,4 +1046,78 @@ func TestAlexaproxyAdapterCommandDoesNotRequireAsk(t *testing.T) {
 func ioReadAll(r *http.Request) ([]byte, error) {
 	defer r.Body.Close()
 	return io.ReadAll(r.Body)
+}
+
+func mustCatalog(t *testing.T) *Catalog {
+	t.Helper()
+	cat, err := ParseCatalog([]byte(testConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cat
+}
+
+type blockingAdapter struct {
+	mu         sync.Mutex
+	started    chan struct{}
+	release    chan struct{}
+	inFlight   int
+	maxSeen    int
+	executeN   int
+	startOnce  sync.Once
+}
+
+func (b *blockingAdapter) Execute(ctx context.Context, a Action) error {
+	b.mu.Lock()
+	b.inFlight++
+	if b.inFlight > b.maxSeen {
+		b.maxSeen = b.inFlight
+	}
+	b.executeN++
+	b.mu.Unlock()
+	b.startOnce.Do(func() { close(b.started) })
+	select {
+	case <-b.release:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	b.mu.Lock()
+	b.inFlight--
+	b.mu.Unlock()
+	return nil
+}
+
+func (b *blockingAdapter) Ask(ctx context.Context, a Action, text string) (string, error) {
+	return "OK", nil
+}
+func (b *blockingAdapter) Command(ctx context.Context, a Action, text string) error { return nil }
+func (b *blockingAdapter) History(ctx context.Context) ([]AlexaHistoryRecord, error) {
+	return nil, nil
+}
+func (b *blockingAdapter) Devices(ctx context.Context) ([]EchoDevice, error) { return nil, nil }
+func (b *blockingAdapter) Health(ctx context.Context) ProviderHealth         { return ProviderOK }
+
+func (b *blockingAdapter) maxConcurrent() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.maxSeen
+}
+
+func (b *blockingAdapter) calls() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.executeN
+}
+
+func TestAlexaproxyAdapterDevicesReportsAmazonRateLimit(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte(`{"ok":false,"error":"API error 429: Rate exceeded: Too many requests."}`))
+	}))
+	defer ts.Close()
+
+	_, err := NewAlexaproxyAdapter(ts.URL, "test-key", 2*time.Second).Devices(context.Background())
+	if !errors.Is(err, ErrProviderRateLimited) {
+		t.Fatalf("err=%v", err)
+	}
 }
