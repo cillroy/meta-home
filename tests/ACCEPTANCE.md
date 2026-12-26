@@ -143,6 +143,7 @@ alexaproxy
 - [x] Named volume `alexaproxy-state` is mounted at `/data`.
 - [ ] `/data/credentials.json` exists after successful authentication.
 - [x] `/data/credentials.json` remains available after alexaproxy container recreation.
+- [ ] After Compose mounts host `./logs`, `logs/meta-home.log` still contains earlier Meta Home JSON lines following a container upgrade or recreation.
 - [ ] Implemented healthchecks reflect actual verified application/provider behavior.
 - [ ] Same canonical Compose model is usable across current host targets.
 - [x] Update script selects the highest common numeric ACR build tag, supports an explicit build override, and rejects tags missing from either repository.
@@ -385,6 +386,7 @@ Only applicable after implemented:
 - [x] Dockerfiles contain no real secrets.
 - [ ] Built images contain no intended credentials.
 - [ ] Normal logs contain no credentials.
+- [ ] Host `logs/meta-home.log` and `logs/upgrader.log` contain no credentials and stay out of Git.
 - [ ] CI artifacts contain no credentials.
 - [x] Provider state is excluded from Git/artifacts.
 - [ ] Docker/ACR local authentication state is excluded from Git.

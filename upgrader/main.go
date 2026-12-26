@@ -14,10 +14,14 @@ import (
 )
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	healthcheck := len(os.Args) > 1 && os.Args[1] == "healthcheck"
+	logger, logCloser := configureLogger(!healthcheck)
 	slog.SetDefault(logger)
+	if logCloser != nil {
+		defer logCloser.Close()
+	}
 
-	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+	if healthcheck {
 		os.Exit(runHealthcheck())
 	}
 

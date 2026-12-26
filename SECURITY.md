@@ -335,6 +335,8 @@ Do not log:
 - authentication headers;
 - complete secret-bearing environment dumps.
 
+Host log files under `logs/` use the same rules. Keep that directory on the deployment host, out of Git, and readable only by the host administrator.
+
 ## Error Responses
 
 Client errors should be concise and normalized.

@@ -12,10 +12,12 @@ COPY go.mod ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags="-s -w" -o /out/meta-home .
+    go build -trimpath -ldflags="-s -w" -o /out/meta-home . \
+    && mkdir -p /out/logs
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/meta-home /app/meta-home
+COPY --from=build --chown=nonroot:nonroot /out/logs /app/logs
 USER nonroot:nonroot
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

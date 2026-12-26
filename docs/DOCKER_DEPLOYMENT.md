@@ -238,7 +238,7 @@ After deployment verify, as applicable:
 5. One harmless allow-listed action succeeds.
 6. Cloudflare route reaches Meta Home. The Windows host path is evidenced in `tests/ACCEPTANCE.md` E3. Repeat this check on any new host.
 7. alexaproxy is not publicly exposed.
-8. For a lock or unlock test, `docker compose logs meta-home` shows confirmation issued/accepted and the alexaproxy command outcome. Those logs include the action ID. A failed command or history read also includes a redacted provider error. They omit tokens, Echo serials, confirmation IDs, and the unlock voice code.
+8. For a lock or unlock test, `docker compose logs meta-home` shows confirmation issued/accepted and the alexaproxy command outcome. Those logs include the action ID. A failed command or history read also includes a redacted provider error. They omit tokens, Echo serials, confirmation IDs, and the unlock voice code. The same JSON lines are also written to host `logs/meta-home.log`, which remains after a container upgrade.
 
 Do not report the deployment complete if the container is running but the provider cannot execute the intended action.
 
@@ -296,7 +296,7 @@ Remove `META_HOME_ADMIN_TOKEN` from the host `.env` if it is present. meta-home 
 
 Configure Cloudflare Access so that browser identity can reach the application. If the current Access application admits service tokens only, add a narrowly scoped user identity policy for the administrator email. The origin still rejects every other verified identity, and normal action APIs stay on the service-token allow-list.
 
-The `./config` bind mount is writable so validated catalog changes persist in the host's `config/actions.json` and household settings persist in `config/settings.json`. That settings file can hold the household default Echo, the Alexa unlock voice code, and whether newer server builds install automatically. Keep `config/settings.json` out of Git. After adding or changing `META_HOME_ADMIN_EMAIL`, recreate the `meta-home` service to apply the environment:
+The `./config` bind mount is writable so validated catalog changes persist in the host's `config/actions.json` and household settings persist in `config/settings.json`. That settings file can hold the household default Echo, the Alexa unlock voice code, and whether newer server builds install automatically. Keep `config/settings.json` out of Git. The `./logs` bind mount keeps Meta Home and upgrader JSON logs on the host after those containers are recreated. After adding or changing `META_HOME_ADMIN_EMAIL`, recreate the `meta-home` service to apply the environment:
 
 ```powershell
 docker compose up -d --force-recreate meta-home
@@ -304,7 +304,29 @@ docker compose up -d --force-recreate meta-home
 
 Then open `https://<your-Meta-Home-host>/admin` in a browser signed in to Cloudflare Access as that email. The catalog loads for that signed-in identity. The same page can save a household default Echo from the current speaker list, the four-digit Alexa unlock voice code, and whether newer server builds install automatically. When a code is saved, the input shows a mask and never displays the digits again. The same page lists recent redacted provider diagnostics, including the Cloudflare client ID that sent each command, and can copy that list. Import/export uses the same validated JSON catalog as [config/actions.example.json](../config/actions.example.json). alexaproxy currently documents Echo speaker discovery only; this UI does not automatically enumerate Alexa smart-home devices or groups.
 
-On Linux hosts, grant the nonroot Meta Home container user write permission to the mounted `config` directory, `actions.json`, and `settings.json` before enabling browser edits. Keep the provider state volume and config data outside the image.
+On Linux hosts, grant the nonroot Meta Home container user write permission to the mounted `config` directory, `actions.json`, and `settings.json` before enabling browser edits. Grant that same user write permission to the mounted `logs` directory so file logging can start. Keep the provider state volume, config data, and host logs outside the image.
+
+## Host Logs
+
+Docker keeps container stdout only for the life of that container. An `/admin` install, automatic update, `scripts/Update-MetaHome.ps1`, or `docker compose up -d` after a new image recreates `meta-home` and `alexaproxy` and then removes the previous containers, so `docker compose logs` shows only the new containers.
+
+Compose mounts host `./logs` at `/app/logs` in `meta-home`. The server still writes JSON to stdout, and it also appends the same lines to `logs/meta-home.log`. The current file rotates at 10 MiB and keeps five older files (`meta-home.log.1` through `meta-home.log.5`). The opt-in upgrader writes `logs/upgrader.log` through the deployment-directory mount at `/deploy`. Both files use the existing redaction rules: action IDs, outcomes, and redacted provider errors may appear; tokens, the unlock voice code, and other secrets must not.
+
+`alexaproxy` and `cloudflared` still use Docker's container logs only.
+
+A published image install from `/admin` copies the running container's mounts. After this log directory is added to `compose.yml`, recreate the stack once with Compose so the new mount and log-directory environment are present. Later image installs then keep writing to the same host files. If the directory is missing or not writable, Meta Home continues with stdout only and logs `file logging unavailable`.
+
+```text
+logs/meta-home.log
+logs/upgrader.log
+```
+
+Keep host log files out of Git. On Linux, the Meta Home process runs as uid 65532:
+
+```bash
+mkdir -p logs
+chown 65532:65532 logs
+```
 
 ## Versioning
 
@@ -393,6 +415,7 @@ Before a host is considered validated:
 
 - [ ] Restart the Meta Home container.
 - [ ] Recreate the Meta Home container.
+- [ ] Confirm `logs/meta-home.log` still contains earlier JSON lines after that recreation.
 - [ ] Restart/recreate alexaproxy while preserving intended state.
 - [ ] Verify provider authentication persists as expected.
 - [ ] Restart Docker/host where appropriate.

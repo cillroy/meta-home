@@ -255,6 +255,13 @@ The 8:18 PM CT unlock on build 874 sent the unlock phrase successfully. Every fo
 - [x] Treat `history API error 429` as a rate limit and back off during unlock history reads.
 - [x] Copy the redacted provider diagnostics list from `/admin`.
 
+### Host log files
+
+Container stdout is deleted when an upgrade recreates `meta-home`. Compose mounts host `./logs`, and Meta Home appends the same redacted JSON lines to `logs/meta-home.log`. The upgrader appends install lines to `logs/upgrader.log`. Live host verification after an upgrade is still open.
+
+- [x] Keep Meta Home JSON logs on the host across container recreation, with size rotation.
+- [x] Keep the same secret-redaction rules for those host files.
+
 
 ## Versioning and Rollback
 

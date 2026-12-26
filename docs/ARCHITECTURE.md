@@ -282,7 +282,8 @@ Responsibilities:
 - one alexaproxy conversation at a time, with a later command waiting instead of overlapping Amazon calls;
 - provider abstraction;
 - normalized error handling;
-- non-sensitive operational metadata.
+- non-sensitive operational metadata;
+- JSON logs on stdout and, when Compose mounts host `./logs`, the same lines in `logs/meta-home.log` so an upgrade can recreate the container without deleting that history.
 
 ### alexaproxy
 

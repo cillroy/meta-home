@@ -186,7 +186,8 @@ $RECYCLE.BIN/
 # Logs / runtime scratch
 # -----------------------------------------------------------------------------
 *.log
-logs/
+logs/*
+!logs/.gitkeep
 tmp/
 temp/
 *.tmp

@@ -27,6 +27,8 @@ services:
     environment:
       META_HOME_ENV: ${META_HOME_ENV:-production}
       META_HOME_LOG_LEVEL: ${META_HOME_LOG_LEVEL:-info}
+      # Host-mounted directory so JSON logs survive container recreation.
+      META_HOME_LOG_DIR: ${META_HOME_LOG_DIR:-/app/logs}
       META_HOME_HOST: 0.0.0.0
       META_HOME_PORT: ${META_HOME_PORT:-8080}
       META_HOME_ACTION_CONFIG: ${META_HOME_ACTION_CONFIG:-/app/config/actions.json}
@@ -61,6 +63,7 @@ services:
       - "8080"
     volumes:
       - ./config:/app/config
+      - ./logs:/app/logs
       - ./cloudflare:/app/cloudflare:ro
     networks:
       - frontend
@@ -83,6 +86,8 @@ services:
       - /tmp
     environment:
       META_HOME_UPGRADER_TOKEN: ${META_HOME_UPGRADER_TOKEN:-}
+      # Same host logs directory as meta-home. The deployment folder is already mounted at /deploy.
+      META_HOME_UPGRADER_LOG_DIR: ${META_HOME_UPGRADER_LOG_DIR:-/deploy/logs}
       # Prefer META_HOME_REGISTRY_*. Legacy META_HOME_ACR_* / ACR_LOGIN_SERVER still work.
       META_HOME_REGISTRY_LOGIN_SERVER: ${META_HOME_REGISTRY_LOGIN_SERVER:-}
       META_HOME_REGISTRY_USERNAME: ${META_HOME_REGISTRY_USERNAME:-}

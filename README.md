@@ -378,6 +378,7 @@ flowchart TB
     root --> server[server/<br/>Dockerfile and Meta Home API source]
     root --> proxy[alexaproxy/<br/>Dockerfile and packaging]
     root --> config[config/<br/>action configuration]
+    root --> logs[logs/<br/>host log files]
     root --> contracts[contracts/openapi.yaml]
     root --> cloudflare[cloudflare/<br/>example non-secret configuration]
     root --> docs[docs/]
@@ -439,7 +440,7 @@ docker compose config
 docker compose up -d
 ```
 
-Host setup, registry pulls, and the optional upgrader profile are in `docs/DOCKER_DEPLOYMENT.md`. The operator's private ACR checklist is in `docs/ACR_SETUP.md`.
+Host setup, registry pulls, and the optional upgrader profile are in `docs/DOCKER_DEPLOYMENT.md`. After Compose mounts host `./logs`, Meta Home keeps `logs/meta-home.log` across container upgrades. The operator's private ACR checklist is in `docs/ACR_SETUP.md`.
 
 ---
 
