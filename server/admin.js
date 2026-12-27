@@ -1507,15 +1507,21 @@
   const filterInput = document.getElementById("diagnostics-filter");
   const fromInput = document.getElementById("diagnostics-from");
   const toInput = document.getElementById("diagnostics-to");
-  const callSelect = document.getElementById("diagnostics-call");
+  const callInput = document.getElementById("diagnostics-call");
   const actionInput = document.getElementById("diagnostics-action");
   const clientInput = document.getElementById("diagnostics-client");
   const statusInput = document.getElementById("diagnostics-http");
-  const outcomeSelect = document.getElementById("diagnostics-outcome");
+  const outcomeInput = document.getElementById("diagnostics-outcome");
   const errorInput = document.getElementById("diagnostics-error");
+  const callOptions = document.getElementById("diagnostics-call-options");
+  const actionOptions = document.getElementById("diagnostics-action-options");
+  const clientOptions = document.getElementById("diagnostics-client-options");
+  const httpOptions = document.getElementById("diagnostics-http-options");
+  const outcomeOptions = document.getElementById("diagnostics-outcome-options");
+  const errorOptions = document.getElementById("diagnostics-error-options");
   const presetGroup = document.getElementById("diagnostics-presets");
   const settingsTab = document.getElementById("settings-tab");
-  if (!list || !tableWrap || !table || !status || !emptyFilter || !refreshButton || !copyButton || !clearButton || !filterInput || !fromInput || !toInput || !callSelect || !actionInput || !clientInput || !statusInput || !outcomeSelect || !errorInput || !presetGroup) return;
+  if (!list || !tableWrap || !table || !status || !emptyFilter || !refreshButton || !copyButton || !clearButton || !filterInput || !fromInput || !toInput || !callInput || !actionInput || !clientInput || !statusInput || !outcomeInput || !errorInput || !callOptions || !actionOptions || !clientOptions || !httpOptions || !outcomeOptions || !errorOptions || !presetGroup) return;
 
   const sortButtons = [...table.querySelectorAll("th button[data-sort]")];
   const presetButtons = [...presetGroup.querySelectorAll("button[data-range]")];
@@ -1571,9 +1577,15 @@
     return [`${events.length} recent provider call${events.length === 1 ? "" : "s"}.`, ...events.map(eventLine)].join("\n\n");
   }
 
-  function contains(value, query) {
+  function matchesQuery(value, query, anchored = true) {
     if (!query) return true;
-    return String(value || "").toLowerCase().includes(query);
+    const text = String(value || "").toLowerCase();
+    const pattern = query.toLowerCase();
+    if (!pattern.includes("*") && !pattern.includes("?")) {
+      return text.includes(pattern);
+    }
+    const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
+    return new RegExp(anchored ? `^${escaped}$` : escaped).test(text);
   }
 
   function rangeBound(input) {
@@ -1624,8 +1636,8 @@
   }
 
   function matchesFilters(event) {
-    const call = callSelect.value;
-    const outcome = outcomeSelect.value;
+    const call = callInput.value.trim().toLowerCase();
+    const outcome = outcomeInput.value.trim().toLowerCase();
     const query = filterInput.value.trim().toLowerCase();
     const action = actionInput.value.trim().toLowerCase();
     const client = clientInput.value.trim().toLowerCase();
@@ -1636,12 +1648,12 @@
     const at = event.at ? new Date(event.at).getTime() : NaN;
     if (from != null && (Number.isNaN(at) || at < from)) return false;
     if (to != null && (Number.isNaN(at) || at > to)) return false;
-    if (call && (event.call || "provider") !== call) return false;
-    if (outcome && (event.outcome || "") !== outcome) return false;
-    if (!contains(event.actionId, action)) return false;
-    if (!contains(event.clientId, client)) return false;
-    if (!contains(event.status ? String(event.status) : "", http)) return false;
-    if (!contains(event.providerError, error)) return false;
+    if (!matchesQuery(event.call || "provider", call)) return false;
+    if (!matchesQuery(event.outcome, outcome)) return false;
+    if (!matchesQuery(event.actionId, action)) return false;
+    if (!matchesQuery(event.clientId, client)) return false;
+    if (!matchesQuery(event.status ? String(event.status) : "", http)) return false;
+    if (!matchesQuery(event.providerError, error)) return false;
     if (!query) return true;
     const haystack = [
       event.at,
@@ -1653,8 +1665,8 @@
       event.status ? `HTTP ${event.status}` : "",
       event.outcome,
       event.providerError,
-    ].filter(Boolean).join(" ").toLowerCase();
-    return haystack.includes(query);
+    ].filter(Boolean).join(" ");
+    return matchesQuery(haystack, query, false);
   }
 
   function compareEvents(left, right) {
@@ -1679,40 +1691,22 @@
     }
   }
 
-  function fillCallOptions(events) {
-    const selected = callSelect.value;
-    const calls = [...new Set(events.map((event) => event.call || "provider"))].sort((a, b) => a.localeCompare(b));
-    const known = new Set(["command", "history", ...calls]);
-    callSelect.replaceChildren();
-    const all = document.createElement("option");
-    all.value = "";
-    all.textContent = "All calls";
-    callSelect.append(all);
-    for (const call of [...known].sort((a, b) => a.localeCompare(b))) {
+  function fillDatalist(list, values) {
+    list.replaceChildren();
+    for (const value of [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
       const option = document.createElement("option");
-      option.value = call;
-      option.textContent = call;
-      callSelect.append(option);
+      option.value = value;
+      list.append(option);
     }
-    callSelect.value = [...callSelect.options].some((option) => option.value === selected) ? selected : "";
   }
 
-  function fillOutcomeOptions(events) {
-    const selected = outcomeSelect.value;
-    const outcomes = [...new Set(events.map((event) => event.outcome).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    const known = new Set(["ok", ...outcomes]);
-    outcomeSelect.replaceChildren();
-    const all = document.createElement("option");
-    all.value = "";
-    all.textContent = "All outcomes";
-    outcomeSelect.append(all);
-    for (const outcome of [...known].sort((a, b) => a.localeCompare(b))) {
-      const option = document.createElement("option");
-      option.value = outcome;
-      option.textContent = outcome;
-      outcomeSelect.append(option);
-    }
-    outcomeSelect.value = [...outcomeSelect.options].some((option) => option.value === selected) ? selected : "";
+  function fillFilterSuggestions(events) {
+    fillDatalist(callOptions, events.map((event) => event.call || "provider"));
+    fillDatalist(actionOptions, events.map((event) => event.actionId));
+    fillDatalist(clientOptions, events.map((event) => event.clientId));
+    fillDatalist(httpOptions, events.map((event) => event.status ? String(event.status) : ""));
+    fillDatalist(outcomeOptions, events.map((event) => event.outcome));
+    fillDatalist(errorOptions, events.map((event) => event.providerError));
   }
 
   function cell(text, className) {
@@ -1783,8 +1777,7 @@
 
   function render(events) {
     latestEvents = Array.isArray(events) ? events : [];
-    fillCallOptions(latestEvents);
-    fillOutcomeOptions(latestEvents);
+    fillFilterSuggestions(latestEvents);
     renderTable();
   }
 
@@ -1841,11 +1834,11 @@
     toInput.value = "";
     activePreset = "";
     updatePresetButtons();
-    callSelect.value = "";
+    callInput.value = "";
     actionInput.value = "";
     clientInput.value = "";
     statusInput.value = "";
-    outcomeSelect.value = "";
+    outcomeInput.value = "";
     errorInput.value = "";
     renderTable();
   }
@@ -1859,7 +1852,7 @@
   clearButton.addEventListener("click", () => {
     clearFilters();
   });
-  for (const control of [filterInput, fromInput, toInput, actionInput, clientInput, statusInput, errorInput]) {
+  for (const control of [filterInput, fromInput, toInput, callInput, actionInput, clientInput, statusInput, outcomeInput, errorInput]) {
     control.addEventListener("input", () => {
       if (control === fromInput || control === toInput) {
         activePreset = "";
@@ -1880,12 +1873,6 @@
       applyPreset(button.dataset.range);
     });
   }
-  callSelect.addEventListener("change", () => {
-    renderTable();
-  });
-  outcomeSelect.addEventListener("change", () => {
-    renderTable();
-  });
   for (const button of sortButtons) {
     button.addEventListener("click", () => {
       const nextKey = button.dataset.sort;

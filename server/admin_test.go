@@ -93,6 +93,8 @@ func TestAdminCatalogRequiresAllowlistedCloudflareIdentity(t *testing.T) {
 		!strings.Contains(pageRec.Body.String(), `id="diagnostics-client"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="diagnostics-http"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="diagnostics-outcome"`) ||
+		!strings.Contains(pageRec.Body.String(), `list="diagnostics-call-options"`) ||
+		!strings.Contains(pageRec.Body.String(), `list="diagnostics-outcome-options"`) ||
 		!strings.Contains(pageRec.Body.String(), `data-sort="at"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="copy-diagnostics"`) ||
 		!strings.Contains(pageRec.Body.String(), "Cloudflare client ID") ||
@@ -388,6 +390,7 @@ func TestAdminCanSaveUnlockVoiceCodeWithoutReturningIt(t *testing.T) {
 		!strings.Contains(rec.Body.String(), `diagnostics-from`) ||
 		!strings.Contains(rec.Body.String(), `diagnostics-presets`) ||
 		!strings.Contains(rec.Body.String(), `diagnostics-outcome`) ||
+		!strings.Contains(rec.Body.String(), `matchesQuery`) ||
 		!strings.Contains(rec.Body.String(), `data-sort`) ||
 		!strings.Contains(rec.Body.String(), `event.clientId`) ||
 		!strings.Contains(rec.Body.String(), `autoUpdate`) ||

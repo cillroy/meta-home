@@ -630,6 +630,13 @@
       gap: 0.65rem 0.75rem;
       margin-top: 0.75rem;
     }
+    .diag-filter-note { margin: 0.55rem 0 0; }
+    .diag-filter-note code {
+      font-size: 0.82em;
+      padding: 0.05rem 0.28rem;
+      border-radius: 6px;
+      background: var(--inset);
+    }
     .diag-table-wrap {
       margin-top: 0.85rem;
       overflow: auto;
@@ -1266,31 +1273,31 @@
           </div>
           <div class="diag-column-filters">
             <label for="diagnostics-call">Call
-              <select id="diagnostics-call">
-                <option value="">All calls</option>
-                <option value="command">command</option>
-                <option value="history">history</option>
-              </select>
+              <input id="diagnostics-call" type="search" list="diagnostics-call-options" placeholder="Type or choose" autocomplete="off" spellcheck="false">
+              <datalist id="diagnostics-call-options"></datalist>
             </label>
             <label for="diagnostics-action">Action
-              <input id="diagnostics-action" type="search" placeholder="Any action" autocomplete="off" spellcheck="false">
+              <input id="diagnostics-action" type="search" list="diagnostics-action-options" placeholder="Type or choose" autocomplete="off" spellcheck="false">
+              <datalist id="diagnostics-action-options"></datalist>
             </label>
             <label for="diagnostics-client">Client ID
-              <input id="diagnostics-client" type="search" placeholder="Any client ID" autocomplete="off" spellcheck="false">
+              <input id="diagnostics-client" type="search" list="diagnostics-client-options" placeholder="Type or choose" autocomplete="off" spellcheck="false">
+              <datalist id="diagnostics-client-options"></datalist>
             </label>
             <label for="diagnostics-http">HTTP
-              <input id="diagnostics-http" type="search" placeholder="Any status" autocomplete="off" spellcheck="false" inputmode="numeric">
+              <input id="diagnostics-http" type="search" list="diagnostics-http-options" placeholder="Type or choose" autocomplete="off" spellcheck="false" inputmode="numeric">
+              <datalist id="diagnostics-http-options"></datalist>
             </label>
             <label for="diagnostics-outcome">Outcome
-              <select id="diagnostics-outcome">
-                <option value="">All outcomes</option>
-                <option value="ok">ok</option>
-              </select>
+              <input id="diagnostics-outcome" type="search" list="diagnostics-outcome-options" placeholder="Type or choose" autocomplete="off" spellcheck="false">
+              <datalist id="diagnostics-outcome-options"></datalist>
             </label>
             <label for="diagnostics-error">Provider error
-              <input id="diagnostics-error" type="search" placeholder="Any error" autocomplete="off" spellcheck="false">
+              <input id="diagnostics-error" type="search" list="diagnostics-error-options" placeholder="Type or choose" autocomplete="off" spellcheck="false">
+              <datalist id="diagnostics-error-options"></datalist>
             </label>
           </div>
+          <p class="hint diag-filter-note">Type part of a value, pick a suggestion from the current logs, or use <code>*</code> for any text and <code>?</code> for one character.</p>
           <p id="diagnostics-status" class="hint" role="status">No provider calls recorded yet.</p>
           <p id="diagnostics-filter-empty" class="hint" hidden>No logs match these filters.</p>
           <div id="diagnostics-table-wrap" class="diag-table-wrap" hidden>
