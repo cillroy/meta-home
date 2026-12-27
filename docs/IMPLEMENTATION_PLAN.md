@@ -258,6 +258,7 @@ The 8:18 PM CT unlock on build 874 sent the unlock phrase successfully. Every fo
 - [x] Filter that table by any column, and choose a From/To date and time range.
 - [x] Keep those filters in frame on desktop and phone, with time-range presets for the last 30 minutes, last hour, today, yesterday, and this week.
 - [x] Let each column filter be typed, suggest values from the current logs, and match partial text or * and ? wildcards.
+- [x] Let each column filter select one or more current values, and clear one filter or every filter.
 
 ### Host log files
 

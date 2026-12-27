@@ -1507,21 +1507,18 @@
   const filterInput = document.getElementById("diagnostics-filter");
   const fromInput = document.getElementById("diagnostics-from");
   const toInput = document.getElementById("diagnostics-to");
-  const callInput = document.getElementById("diagnostics-call");
-  const actionInput = document.getElementById("diagnostics-action");
-  const clientInput = document.getElementById("diagnostics-client");
-  const statusInput = document.getElementById("diagnostics-http");
-  const outcomeInput = document.getElementById("diagnostics-outcome");
-  const errorInput = document.getElementById("diagnostics-error");
-  const callOptions = document.getElementById("diagnostics-call-options");
-  const actionOptions = document.getElementById("diagnostics-action-options");
-  const clientOptions = document.getElementById("diagnostics-client-options");
-  const httpOptions = document.getElementById("diagnostics-http-options");
-  const outcomeOptions = document.getElementById("diagnostics-outcome-options");
-  const errorOptions = document.getElementById("diagnostics-error-options");
+  const activeFilters = document.getElementById("diagnostics-active-filters");
   const presetGroup = document.getElementById("diagnostics-presets");
   const settingsTab = document.getElementById("settings-tab");
-  if (!list || !tableWrap || !table || !status || !emptyFilter || !refreshButton || !copyButton || !clearButton || !filterInput || !fromInput || !toInput || !callInput || !actionInput || !clientInput || !statusInput || !outcomeInput || !errorInput || !callOptions || !actionOptions || !clientOptions || !httpOptions || !outcomeOptions || !errorOptions || !presetGroup) return;
+  const columnFilters = [
+    createColumnFilter("call", "Call", (event) => event.call || "provider", false),
+    createColumnFilter("action", "Action", (event) => event.actionId || "", true),
+    createColumnFilter("client", "Client ID", (event) => event.clientId || "", true),
+    createColumnFilter("http", "HTTP", (event) => event.status ? String(event.status) : "", true),
+    createColumnFilter("outcome", "Outcome", (event) => event.outcome || "", true),
+    createColumnFilter("error", "Provider error", (event) => event.providerError || "", true),
+  ];
+  if (!list || !tableWrap || !table || !status || !emptyFilter || !refreshButton || !copyButton || !clearButton || !filterInput || !fromInput || !toInput || !activeFilters || !presetGroup || columnFilters.some((filter) => !filter)) return;
 
   const sortButtons = [...table.querySelectorAll("th button[data-sort]")];
   const presetButtons = [...presetGroup.querySelectorAll("button[data-range]")];
@@ -1635,25 +1632,55 @@
     }
   }
 
+  function optionLabel(value) {
+    return value ? value : "(blank)";
+  }
+
+  function createColumnFilter(key, label, getValue, allowBlank) {
+    const root = document.querySelector(`.diag-filter[data-column="${key}"]`);
+    const input = document.getElementById(`diagnostics-${key}`);
+    const menu = document.getElementById(`diagnostics-${key}-menu`);
+    const chips = document.getElementById(`diagnostics-${key}-chips`);
+    const options = menu ? menu.querySelector(".diag-filter-options") : null;
+    const clearBtn = root ? root.querySelector(".diag-filter-clear") : null;
+    const openBtn = root ? root.querySelector(".diag-filter-open") : null;
+    if (!root || !input || !menu || !chips || !options || !clearBtn || !openBtn) return null;
+    return {
+      key,
+      label,
+      getValue,
+      allowBlank,
+      root,
+      input,
+      menu,
+      chips,
+      options,
+      clearBtn,
+      openBtn,
+      selected: new Set(),
+      values: [],
+      highlight: -1,
+    };
+  }
+
+  function matchesColumnFilter(filter, event) {
+    const value = filter.getValue(event);
+    if (filter.selected.size > 0) return filter.selected.has(value);
+    return matchesQuery(value, filter.input.value.trim().toLowerCase());
+  }
+
+  function filterIsActive(filter) {
+    return filter.selected.size > 0 || Boolean(filter.input.value.trim());
+  }
+
   function matchesFilters(event) {
-    const call = callInput.value.trim().toLowerCase();
-    const outcome = outcomeInput.value.trim().toLowerCase();
     const query = filterInput.value.trim().toLowerCase();
-    const action = actionInput.value.trim().toLowerCase();
-    const client = clientInput.value.trim().toLowerCase();
-    const http = statusInput.value.trim().toLowerCase();
-    const error = errorInput.value.trim().toLowerCase();
     const from = rangeBound(fromInput);
     const to = rangeBound(toInput);
     const at = event.at ? new Date(event.at).getTime() : NaN;
     if (from != null && (Number.isNaN(at) || at < from)) return false;
     if (to != null && (Number.isNaN(at) || at > to)) return false;
-    if (!matchesQuery(event.call || "provider", call)) return false;
-    if (!matchesQuery(event.outcome, outcome)) return false;
-    if (!matchesQuery(event.actionId, action)) return false;
-    if (!matchesQuery(event.clientId, client)) return false;
-    if (!matchesQuery(event.status ? String(event.status) : "", http)) return false;
-    if (!matchesQuery(event.providerError, error)) return false;
+    if (columnFilters.some((filter) => !matchesColumnFilter(filter, event))) return false;
     if (!query) return true;
     const haystack = [
       event.at,
@@ -1691,22 +1718,206 @@
     }
   }
 
-  function fillDatalist(list, values) {
-    list.replaceChildren();
-    for (const value of [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
-      const option = document.createElement("option");
-      option.value = value;
-      list.append(option);
+  function uniqueValues(values, allowBlank) {
+    const unique = new Set(values.filter((value) => allowBlank || Boolean(value)));
+    return [...unique].sort((left, right) => optionLabel(left).localeCompare(optionLabel(right), undefined, { numeric: true }));
+  }
+
+  function visibleFilterValues(filter) {
+    const query = filter.input.value.trim().toLowerCase();
+    const values = uniqueValues([...filter.values, ...filter.selected], filter.allowBlank);
+    if (!query) return values;
+    return values.filter((value) => matchesQuery(optionLabel(value), query, false) || matchesQuery(value, query));
+  }
+
+  function placeFilterMenu(filter) {
+    const rect = filter.root.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    filter.menu.classList.toggle("is-up", spaceBelow < 240 && rect.top > spaceBelow);
+  }
+
+  function closeFilterMenu(filter) {
+    filter.menu.hidden = true;
+    filter.input.setAttribute("aria-expanded", "false");
+    filter.highlight = -1;
+  }
+
+  function closeOtherMenus(except) {
+    for (const filter of columnFilters) {
+      if (filter !== except) closeFilterMenu(filter);
     }
   }
 
+  function renderFilterOptions(filter) {
+    const values = visibleFilterValues(filter);
+    filter.options.replaceChildren();
+    if (values.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "diag-filter-empty";
+      empty.textContent = "No matching values.";
+      filter.options.append(empty);
+      return;
+    }
+    values.forEach((value, index) => {
+      const option = document.createElement("div");
+      option.className = "diag-filter-option";
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", String(filter.selected.has(value)));
+      option.dataset.active = String(index === filter.highlight);
+      option.dataset.value = value;
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = filter.selected.has(value);
+      check.tabIndex = -1;
+      check.setAttribute("aria-label", `Select ${optionLabel(value)}`);
+      const text = document.createElement("span");
+      text.textContent = optionLabel(value);
+      option.append(check, text);
+      option.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+      });
+      option.addEventListener("click", (event) => {
+        if (event.target === check || event.ctrlKey || event.metaKey) toggleFilterValue(filter, value);
+        else if (event.shiftKey) selectFilterRange(filter, value);
+        else selectFilterValue(filter, value);
+      });
+      check.addEventListener("click", (event) => {
+        event.stopPropagation();
+        toggleFilterValue(filter, value);
+      });
+      filter.options.append(option);
+    });
+  }
+
+  function renderFilterChips(filter) {
+    filter.chips.replaceChildren();
+    const selected = [...filter.selected];
+    for (const value of selected.slice(0, 2)) {
+      const chip = document.createElement("span");
+      chip.className = "diag-filter-chip";
+      const text = document.createElement("span");
+      text.textContent = optionLabel(value);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Remove ${optionLabel(value)}`);
+      remove.textContent = "×";
+      remove.addEventListener("click", (event) => {
+        event.stopPropagation();
+        filter.selected.delete(value);
+        syncColumnFilter(filter);
+        renderTable();
+      });
+      chip.append(text, remove);
+      filter.chips.append(chip);
+    }
+    if (selected.length > 2) {
+      const extra = document.createElement("span");
+      extra.className = "diag-filter-chip";
+      extra.textContent = `+${selected.length - 2}`;
+      filter.chips.append(extra);
+    }
+    filter.input.placeholder = filter.selected.size ? "Add or search" : "All";
+    filter.clearBtn.hidden = !filterIsActive(filter);
+  }
+
+  function renderActiveFilters() {
+    activeFilters.replaceChildren();
+    const chips = [];
+    if (filterInput.value.trim()) chips.push({ label: `Search: ${filterInput.value.trim()}`, clear: () => { filterInput.value = ""; } });
+    if (fromInput.value) chips.push({ label: "From time", clear: () => { fromInput.value = ""; activePreset = ""; updatePresetButtons(); } });
+    if (toInput.value) chips.push({ label: "To time", clear: () => { toInput.value = ""; activePreset = ""; updatePresetButtons(); } });
+    for (const filter of columnFilters) {
+      if (filter.selected.size > 0) {
+        chips.push({
+          label: `${filter.label}: ${[...filter.selected].map(optionLabel).join(", ")}`,
+          clear: () => clearColumnFilter(filter),
+        });
+      } else if (filter.input.value.trim()) {
+        chips.push({
+          label: `${filter.label}: ${filter.input.value.trim()}`,
+          clear: () => clearColumnFilter(filter),
+        });
+      }
+    }
+    activeFilters.hidden = chips.length === 0;
+    for (const chip of chips) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `${chip.label} ×`;
+      button.setAttribute("aria-label", `Clear ${chip.label}`);
+      button.addEventListener("click", () => {
+        chip.clear();
+        for (const filter of columnFilters) syncColumnFilter(filter);
+        renderTable();
+      });
+      activeFilters.append(button);
+    }
+  }
+
+  function syncColumnFilter(filter) {
+    renderFilterChips(filter);
+    if (!filter.menu.hidden) renderFilterOptions(filter);
+  }
+
+  function openFilterMenu(filter) {
+    closeOtherMenus(filter);
+    filter.menu.hidden = false;
+    filter.input.setAttribute("aria-expanded", "true");
+    placeFilterMenu(filter);
+    renderFilterOptions(filter);
+  }
+
+  function selectFilterValue(filter, value) {
+    filter.selected = new Set([value]);
+    filter.input.value = "";
+    syncColumnFilter(filter);
+    closeFilterMenu(filter);
+    renderTable();
+  }
+
+  function toggleFilterValue(filter, value) {
+    if (filter.selected.has(value)) filter.selected.delete(value);
+    else filter.selected.add(value);
+    filter.input.value = "";
+    syncColumnFilter(filter);
+    openFilterMenu(filter);
+    renderTable();
+  }
+
+  function selectFilterRange(filter, value) {
+    const values = visibleFilterValues(filter);
+    const current = values.indexOf(value);
+    const anchor = values.findIndex((item) => filter.selected.has(item));
+    if (current < 0) return;
+    const start = Math.min(anchor < 0 ? current : anchor, current);
+    const end = Math.max(anchor < 0 ? current : anchor, current);
+    for (let index = start; index <= end; index += 1) filter.selected.add(values[index]);
+    filter.input.value = "";
+    syncColumnFilter(filter);
+    openFilterMenu(filter);
+    renderTable();
+  }
+
+  function selectAllFilterValues(filter) {
+    for (const value of visibleFilterValues(filter)) filter.selected.add(value);
+    filter.input.value = "";
+    syncColumnFilter(filter);
+    openFilterMenu(filter);
+    renderTable();
+  }
+
+  function clearColumnFilter(filter) {
+    filter.selected.clear();
+    filter.input.value = "";
+    syncColumnFilter(filter);
+    closeFilterMenu(filter);
+  }
+
   function fillFilterSuggestions(events) {
-    fillDatalist(callOptions, events.map((event) => event.call || "provider"));
-    fillDatalist(actionOptions, events.map((event) => event.actionId));
-    fillDatalist(clientOptions, events.map((event) => event.clientId));
-    fillDatalist(httpOptions, events.map((event) => event.status ? String(event.status) : ""));
-    fillDatalist(outcomeOptions, events.map((event) => event.outcome));
-    fillDatalist(errorOptions, events.map((event) => event.providerError));
+    for (const filter of columnFilters) {
+      filter.values = uniqueValues(events.map(filter.getValue), filter.allowBlank);
+      syncColumnFilter(filter);
+    }
   }
 
   function cell(text, className) {
@@ -1720,6 +1931,7 @@
     visibleEvents = latestEvents.filter(matchesFilters).sort(compareEvents);
     list.replaceChildren();
     updateSortHeaders();
+    renderActiveFilters();
     emptyFilter.hidden = true;
     const from = rangeBound(fromInput);
     const to = rangeBound(toInput);
@@ -1834,12 +2046,7 @@
     toInput.value = "";
     activePreset = "";
     updatePresetButtons();
-    callInput.value = "";
-    actionInput.value = "";
-    clientInput.value = "";
-    statusInput.value = "";
-    outcomeInput.value = "";
-    errorInput.value = "";
+    for (const filter of columnFilters) clearColumnFilter(filter);
     renderTable();
   }
 
@@ -1852,7 +2059,7 @@
   clearButton.addEventListener("click", () => {
     clearFilters();
   });
-  for (const control of [filterInput, fromInput, toInput, callInput, actionInput, clientInput, statusInput, outcomeInput, errorInput]) {
+  for (const control of [filterInput, fromInput, toInput]) {
     control.addEventListener("input", () => {
       if (control === fromInput || control === toInput) {
         activePreset = "";
@@ -1868,6 +2075,87 @@
       renderTable();
     });
   }
+  for (const filter of columnFilters) {
+    filter.input.addEventListener("focus", () => {
+      openFilterMenu(filter);
+    });
+    filter.input.addEventListener("input", () => {
+      if (filter.selected.size > 0 && filter.input.value.trim()) {
+        filter.selected.clear();
+      }
+      openFilterMenu(filter);
+      syncColumnFilter(filter);
+      renderTable();
+    });
+    filter.input.addEventListener("keydown", (event) => {
+      const values = visibleFilterValues(filter);
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        openFilterMenu(filter);
+        filter.highlight = Math.min(values.length - 1, filter.highlight + 1);
+        renderFilterOptions(filter);
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        openFilterMenu(filter);
+        filter.highlight = Math.max(0, filter.highlight < 0 ? values.length - 1 : filter.highlight - 1);
+        renderFilterOptions(filter);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        if (filter.highlight >= 0 && values[filter.highlight] != null) {
+          if (event.ctrlKey || event.metaKey) toggleFilterValue(filter, values[filter.highlight]);
+          else selectFilterValue(filter, values[filter.highlight]);
+        } else {
+          closeFilterMenu(filter);
+          renderTable();
+        }
+      } else if (event.key === " ") {
+        if (filter.highlight >= 0 && values[filter.highlight] != null) {
+          event.preventDefault();
+          toggleFilterValue(filter, values[filter.highlight]);
+        }
+      } else if (event.key === "Escape") {
+        closeFilterMenu(filter);
+      } else if (event.key === "Backspace" && !filter.input.value && filter.selected.size > 0) {
+        const last = [...filter.selected].pop();
+        filter.selected.delete(last);
+        syncColumnFilter(filter);
+        renderTable();
+      }
+    });
+    filter.openBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (filter.menu.hidden) {
+        openFilterMenu(filter);
+        filter.input.focus();
+      } else {
+        closeFilterMenu(filter);
+      }
+    });
+    filter.clearBtn.addEventListener("click", () => {
+      clearColumnFilter(filter);
+      renderTable();
+    });
+    filter.root.querySelector("[data-select-all]").addEventListener("click", () => {
+      selectAllFilterValues(filter);
+    });
+    for (const button of filter.root.querySelectorAll("[data-clear]")) {
+      if (button === filter.clearBtn) continue;
+      button.addEventListener("click", () => {
+        clearColumnFilter(filter);
+        renderTable();
+      });
+    }
+  }
+  document.addEventListener("click", (event) => {
+    for (const filter of columnFilters) {
+      if (!filter.root.contains(event.target)) closeFilterMenu(filter);
+    }
+  });
+  window.addEventListener("resize", () => {
+    for (const filter of columnFilters) {
+      if (!filter.menu.hidden) placeFilterMenu(filter);
+    }
+  });
   for (const button of presetButtons) {
     button.addEventListener("click", () => {
       applyPreset(button.dataset.range);

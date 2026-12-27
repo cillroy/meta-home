@@ -601,11 +601,10 @@
     }
     .diag-toolbar .device-filter { margin: 0; }
     .diag-toolbar label,
-    .diag-column-filters label { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+    .diag-filter-name { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
     .diag-toolbar input,
     .diag-toolbar select,
-    .diag-column-filters input,
-    .diag-column-filters select { min-width: 0; width: 100%; }
+    .diag-filter input { min-width: 0; width: 100%; }
     .diag-toolbar input[type="datetime-local"] { min-height: 46px; }
     #clear-diagnostics-filters { min-height: 46px; }
     .diag-presets {
@@ -626,9 +625,126 @@
     }
     .diag-column-filters {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
       gap: 0.65rem 0.75rem;
       margin-top: 0.75rem;
+    }
+    .diag-filter { position: relative; min-width: 0; }
+    .diag-filter-name { display: block; margin-bottom: 0.28rem; }
+    .diag-filter-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.28rem;
+      min-height: 46px;
+      padding: 0.28rem 0.35rem 0.28rem 0.45rem;
+      border: 1px solid var(--line-strong);
+      border-radius: 16px;
+      background: var(--field);
+    }
+    .diag-filter-box:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong)); }
+    .diag-filter-box:focus-within {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .diag-filter-box input {
+      flex: 1 1 5.5rem;
+      width: auto;
+      min-height: 32px;
+      padding: 0.2rem 0.25rem;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+    .diag-filter-box input:hover,
+    .diag-filter-box input:focus-visible { outline: none; border: 0; }
+    .diag-filter-chips { display: contents; }
+    .diag-filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.15rem;
+      max-width: 100%;
+      min-height: 1.55rem;
+      padding: 0.08rem 0.2rem 0.08rem 0.5rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: var(--ink);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .diag-filter-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .diag-filter-chip button,
+    .diag-filter-clear,
+    .diag-filter-open {
+      min-height: 28px;
+      min-width: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+    }
+    .diag-filter-chip button { min-width: 22px; min-height: 22px; }
+    .diag-filter-menu {
+      position: absolute;
+      left: 0;
+      right: 0;
+      z-index: 6;
+      margin-top: 0.3rem;
+      padding: 0.4rem;
+      border: 1px solid var(--line-strong);
+      border-radius: 16px;
+      background: var(--panel-solid);
+      box-shadow: var(--shadow);
+    }
+    .diag-filter-menu.is-up { top: auto; bottom: calc(100% + 0.3rem); margin-top: 0; }
+    .diag-filter-menu-bar {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.35rem;
+      margin-bottom: 0.3rem;
+    }
+    .diag-filter-menu-bar button {
+      min-height: 32px;
+      padding: 0.2rem 0.65rem;
+      font-size: 0.78rem;
+    }
+    .diag-filter-options {
+      display: grid;
+      gap: 0.15rem;
+      max-height: 14rem;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    .diag-filter-option {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 0.45rem;
+      width: 100%;
+      min-height: 36px;
+      padding: 0.28rem 0.45rem;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      text-align: left;
+      font-size: 0.84rem;
+    }
+    .diag-filter-option:hover,
+    .diag-filter-option[data-active="true"] { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+    .diag-filter-option[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+    .diag-filter-option span { overflow-wrap: anywhere; }
+    .diag-filter-empty { margin: 0.35rem 0.2rem; color: var(--muted); font-size: 0.8rem; }
+    .diag-active-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.7rem;
+    }
+    .diag-active-filters button {
+      min-height: 32px;
+      padding: 0.2rem 0.7rem;
+      font-size: 0.78rem;
     }
     .diag-filter-note { margin: 0.55rem 0 0; }
     .diag-filter-note code {
@@ -968,6 +1084,7 @@
       #clear-diagnostics-filters { grid-column: 1 / -1; }
       #clear-diagnostics-filters { width: 100%; }
       .diag-column-filters { grid-template-columns: 1fr 1fr; }
+      .diag-filter-menu { max-width: 100%; }
       .diag-table-wrap { max-height: 24rem; }
       .build-line { font-size: 1.2rem; }
       .catalog-bar {
@@ -1272,32 +1389,105 @@
             </div>
           </div>
           <div class="diag-column-filters">
-            <label for="diagnostics-call">Call
-              <input id="diagnostics-call" type="search" list="diagnostics-call-options" placeholder="Type or choose" autocomplete="off" spellcheck="false">
-              <datalist id="diagnostics-call-options"></datalist>
-            </label>
-            <label for="diagnostics-action">Action
-              <input id="diagnostics-action" type="search" list="diagnostics-action-options" placeholder="Type or choose" autocomplete="off" spellcheck="false">
-              <datalist id="diagnostics-action-options"></datalist>
-            </label>
-            <label for="diagnostics-client">Client ID
-              <input id="diagnostics-client" type="search" list="diagnostics-client-options" placeholder="Type or choose" autocomplete="off" spellcheck="false">
-              <datalist id="diagnostics-client-options"></datalist>
-            </label>
-            <label for="diagnostics-http">HTTP
-              <input id="diagnostics-http" type="search" list="diagnostics-http-options" placeholder="Type or choose" autocomplete="off" spellcheck="false" inputmode="numeric">
-              <datalist id="diagnostics-http-options"></datalist>
-            </label>
-            <label for="diagnostics-outcome">Outcome
-              <input id="diagnostics-outcome" type="search" list="diagnostics-outcome-options" placeholder="Type or choose" autocomplete="off" spellcheck="false">
-              <datalist id="diagnostics-outcome-options"></datalist>
-            </label>
-            <label for="diagnostics-error">Provider error
-              <input id="diagnostics-error" type="search" list="diagnostics-error-options" placeholder="Type or choose" autocomplete="off" spellcheck="false">
-              <datalist id="diagnostics-error-options"></datalist>
-            </label>
+            <div class="diag-filter" data-column="call">
+              <span class="diag-filter-name" id="diagnostics-call-label">Call</span>
+              <div class="diag-filter-box">
+                <div class="diag-filter-chips" id="diagnostics-call-chips"></div>
+                <input id="diagnostics-call" type="text" role="combobox" aria-labelledby="diagnostics-call-label" aria-expanded="false" aria-controls="diagnostics-call-menu" aria-autocomplete="list" aria-haspopup="listbox" placeholder="All" autocomplete="off" spellcheck="false">
+                <button type="button" class="diag-filter-clear" data-clear="call" aria-label="Clear Call filter" hidden>×</button>
+                <button type="button" class="diag-filter-open" data-open="call" aria-label="Show Call values">▾</button>
+              </div>
+              <div id="diagnostics-call-menu" class="diag-filter-menu" hidden>
+                <div class="diag-filter-menu-bar">
+                  <button type="button" data-select-all="call">Select all</button>
+                  <button type="button" data-clear="call">Clear</button>
+                </div>
+                <div class="diag-filter-options" role="listbox" aria-multiselectable="true" aria-labelledby="diagnostics-call-label"></div>
+              </div>
+            </div>
+            <div class="diag-filter" data-column="action">
+              <span class="diag-filter-name" id="diagnostics-action-label">Action</span>
+              <div class="diag-filter-box">
+                <div class="diag-filter-chips" id="diagnostics-action-chips"></div>
+                <input id="diagnostics-action" type="text" role="combobox" aria-labelledby="diagnostics-action-label" aria-expanded="false" aria-controls="diagnostics-action-menu" aria-autocomplete="list" aria-haspopup="listbox" placeholder="All" autocomplete="off" spellcheck="false">
+                <button type="button" class="diag-filter-clear" data-clear="action" aria-label="Clear Action filter" hidden>×</button>
+                <button type="button" class="diag-filter-open" data-open="action" aria-label="Show Action values">▾</button>
+              </div>
+              <div id="diagnostics-action-menu" class="diag-filter-menu" hidden>
+                <div class="diag-filter-menu-bar">
+                  <button type="button" data-select-all="action">Select all</button>
+                  <button type="button" data-clear="action">Clear</button>
+                </div>
+                <div class="diag-filter-options" role="listbox" aria-multiselectable="true" aria-labelledby="diagnostics-action-label"></div>
+              </div>
+            </div>
+            <div class="diag-filter" data-column="client">
+              <span class="diag-filter-name" id="diagnostics-client-label">Client ID</span>
+              <div class="diag-filter-box">
+                <div class="diag-filter-chips" id="diagnostics-client-chips"></div>
+                <input id="diagnostics-client" type="text" role="combobox" aria-labelledby="diagnostics-client-label" aria-expanded="false" aria-controls="diagnostics-client-menu" aria-autocomplete="list" aria-haspopup="listbox" placeholder="All" autocomplete="off" spellcheck="false">
+                <button type="button" class="diag-filter-clear" data-clear="client" aria-label="Clear Client ID filter" hidden>×</button>
+                <button type="button" class="diag-filter-open" data-open="client" aria-label="Show Client ID values">▾</button>
+              </div>
+              <div id="diagnostics-client-menu" class="diag-filter-menu" hidden>
+                <div class="diag-filter-menu-bar">
+                  <button type="button" data-select-all="client">Select all</button>
+                  <button type="button" data-clear="client">Clear</button>
+                </div>
+                <div class="diag-filter-options" role="listbox" aria-multiselectable="true" aria-labelledby="diagnostics-client-label"></div>
+              </div>
+            </div>
+            <div class="diag-filter" data-column="http">
+              <span class="diag-filter-name" id="diagnostics-http-label">HTTP</span>
+              <div class="diag-filter-box">
+                <div class="diag-filter-chips" id="diagnostics-http-chips"></div>
+                <input id="diagnostics-http" type="text" role="combobox" aria-labelledby="diagnostics-http-label" aria-expanded="false" aria-controls="diagnostics-http-menu" aria-autocomplete="list" aria-haspopup="listbox" placeholder="All" autocomplete="off" spellcheck="false" inputmode="numeric">
+                <button type="button" class="diag-filter-clear" data-clear="http" aria-label="Clear HTTP filter" hidden>×</button>
+                <button type="button" class="diag-filter-open" data-open="http" aria-label="Show HTTP values">▾</button>
+              </div>
+              <div id="diagnostics-http-menu" class="diag-filter-menu" hidden>
+                <div class="diag-filter-menu-bar">
+                  <button type="button" data-select-all="http">Select all</button>
+                  <button type="button" data-clear="http">Clear</button>
+                </div>
+                <div class="diag-filter-options" role="listbox" aria-multiselectable="true" aria-labelledby="diagnostics-http-label"></div>
+              </div>
+            </div>
+            <div class="diag-filter" data-column="outcome">
+              <span class="diag-filter-name" id="diagnostics-outcome-label">Outcome</span>
+              <div class="diag-filter-box">
+                <div class="diag-filter-chips" id="diagnostics-outcome-chips"></div>
+                <input id="diagnostics-outcome" type="text" role="combobox" aria-labelledby="diagnostics-outcome-label" aria-expanded="false" aria-controls="diagnostics-outcome-menu" aria-autocomplete="list" aria-haspopup="listbox" placeholder="All" autocomplete="off" spellcheck="false">
+                <button type="button" class="diag-filter-clear" data-clear="outcome" aria-label="Clear Outcome filter" hidden>×</button>
+                <button type="button" class="diag-filter-open" data-open="outcome" aria-label="Show Outcome values">▾</button>
+              </div>
+              <div id="diagnostics-outcome-menu" class="diag-filter-menu" hidden>
+                <div class="diag-filter-menu-bar">
+                  <button type="button" data-select-all="outcome">Select all</button>
+                  <button type="button" data-clear="outcome">Clear</button>
+                </div>
+                <div class="diag-filter-options" role="listbox" aria-multiselectable="true" aria-labelledby="diagnostics-outcome-label"></div>
+              </div>
+            </div>
+            <div class="diag-filter" data-column="error">
+              <span class="diag-filter-name" id="diagnostics-error-label">Provider error</span>
+              <div class="diag-filter-box">
+                <div class="diag-filter-chips" id="diagnostics-error-chips"></div>
+                <input id="diagnostics-error" type="text" role="combobox" aria-labelledby="diagnostics-error-label" aria-expanded="false" aria-controls="diagnostics-error-menu" aria-autocomplete="list" aria-haspopup="listbox" placeholder="All" autocomplete="off" spellcheck="false">
+                <button type="button" class="diag-filter-clear" data-clear="error" aria-label="Clear Provider error filter" hidden>×</button>
+                <button type="button" class="diag-filter-open" data-open="error" aria-label="Show Provider error values">▾</button>
+              </div>
+              <div id="diagnostics-error-menu" class="diag-filter-menu" hidden>
+                <div class="diag-filter-menu-bar">
+                  <button type="button" data-select-all="error">Select all</button>
+                  <button type="button" data-clear="error">Clear</button>
+                </div>
+                <div class="diag-filter-options" role="listbox" aria-multiselectable="true" aria-labelledby="diagnostics-error-label"></div>
+              </div>
+            </div>
           </div>
-          <p class="hint diag-filter-note">Type part of a value, pick a suggestion from the current logs, or use <code>*</code> for any text and <code>?</code> for one character.</p>
+          <div id="diagnostics-active-filters" class="diag-active-filters" hidden></div>
+          <p class="hint diag-filter-note">Click a value to select one, use the checkboxes to select more than one, type a partial match or <code>*</code> and <code>?</code> wildcards, or clear one filter or every filter.</p>
           <p id="diagnostics-status" class="hint" role="status">No provider calls recorded yet.</p>
           <p id="diagnostics-filter-empty" class="hint" hidden>No logs match these filters.</p>
           <div id="diagnostics-table-wrap" class="diag-table-wrap" hidden>
