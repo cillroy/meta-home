@@ -81,6 +81,19 @@ func TestAdminCatalogRequiresAllowlistedCloudflareIdentity(t *testing.T) {
 		!strings.Contains(pageRec.Body.String(), `id="unlock-voice-code"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="provider-diagnostics"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="diagnostics-list"`) ||
+		!strings.Contains(pageRec.Body.String(), `id="diagnostics-table"`) ||
+		!strings.Contains(pageRec.Body.String(), `id="diagnostics-filter"`) ||
+		!strings.Contains(pageRec.Body.String(), `id="diagnostics-from"`) ||
+		!strings.Contains(pageRec.Body.String(), `id="diagnostics-to"`) ||
+		!strings.Contains(pageRec.Body.String(), `id="diagnostics-presets"`) ||
+		!strings.Contains(pageRec.Body.String(), `data-range="30m"`) ||
+		!strings.Contains(pageRec.Body.String(), `data-range="week"`) ||
+		!strings.Contains(pageRec.Body.String(), `class="diag-column-filters"`) ||
+		!strings.Contains(pageRec.Body.String(), `id="diagnostics-action"`) ||
+		!strings.Contains(pageRec.Body.String(), `id="diagnostics-client"`) ||
+		!strings.Contains(pageRec.Body.String(), `id="diagnostics-http"`) ||
+		!strings.Contains(pageRec.Body.String(), `id="diagnostics-outcome"`) ||
+		!strings.Contains(pageRec.Body.String(), `data-sort="at"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="copy-diagnostics"`) ||
 		!strings.Contains(pageRec.Body.String(), "Cloudflare client ID") ||
 		strings.Contains(pageRec.Body.String(), "{{META_HOME_VERSION}}") ||
@@ -371,6 +384,11 @@ func TestAdminCanSaveUnlockVoiceCodeWithoutReturningIt(t *testing.T) {
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "1357") ||
 		!strings.Contains(rec.Body.String(), `savedMask = "****"`) ||
 		!strings.Contains(rec.Body.String(), `copy-diagnostics`) ||
+		!strings.Contains(rec.Body.String(), `diagnostics-filter`) ||
+		!strings.Contains(rec.Body.String(), `diagnostics-from`) ||
+		!strings.Contains(rec.Body.String(), `diagnostics-presets`) ||
+		!strings.Contains(rec.Body.String(), `diagnostics-outcome`) ||
+		!strings.Contains(rec.Body.String(), `data-sort`) ||
 		!strings.Contains(rec.Body.String(), `event.clientId`) ||
 		!strings.Contains(rec.Body.String(), `autoUpdate`) ||
 		!strings.Contains(rec.Body.String(), `navigator.clipboard`) ||

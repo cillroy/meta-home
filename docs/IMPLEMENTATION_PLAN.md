@@ -254,6 +254,9 @@ The 8:18 PM CT unlock on build 874 sent the unlock phrase successfully. Every fo
 - [x] Log a redacted history provider error when `GET /history` fails, using the same four-digit and digit-word redaction already used for failed commands.
 - [x] Treat `history API error 429` as a rate limit and back off during unlock history reads.
 - [x] Copy the redacted provider diagnostics list from `/admin`.
+- [x] Show those diagnostics as a filterable, sortable table on `/admin`.
+- [x] Filter that table by any column, and choose a From/To date and time range.
+- [x] Keep those filters in frame on desktop and phone, with time-range presets for the last 30 minutes, last hour, today, yesterday, and this week.
 
 ### Host log files
 

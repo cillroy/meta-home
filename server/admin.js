@@ -1497,18 +1497,58 @@
 
 (() => {
   const list = document.getElementById("diagnostics-list");
+  const tableWrap = document.getElementById("diagnostics-table-wrap");
+  const table = document.getElementById("diagnostics-table");
   const status = document.getElementById("diagnostics-status");
+  const emptyFilter = document.getElementById("diagnostics-filter-empty");
   const refreshButton = document.getElementById("refresh-diagnostics");
   const copyButton = document.getElementById("copy-diagnostics");
+  const clearButton = document.getElementById("clear-diagnostics-filters");
+  const filterInput = document.getElementById("diagnostics-filter");
+  const fromInput = document.getElementById("diagnostics-from");
+  const toInput = document.getElementById("diagnostics-to");
+  const callSelect = document.getElementById("diagnostics-call");
+  const actionInput = document.getElementById("diagnostics-action");
+  const clientInput = document.getElementById("diagnostics-client");
+  const statusInput = document.getElementById("diagnostics-http");
+  const outcomeSelect = document.getElementById("diagnostics-outcome");
+  const errorInput = document.getElementById("diagnostics-error");
+  const presetGroup = document.getElementById("diagnostics-presets");
   const settingsTab = document.getElementById("settings-tab");
-  if (!list || !status || !refreshButton || !copyButton) return;
+  if (!list || !tableWrap || !table || !status || !emptyFilter || !refreshButton || !copyButton || !clearButton || !filterInput || !fromInput || !toInput || !callSelect || !actionInput || !clientInput || !statusInput || !outcomeSelect || !errorInput || !presetGroup) return;
 
+  const sortButtons = [...table.querySelectorAll("th button[data-sort]")];
+  const presetButtons = [...presetGroup.querySelectorAll("button[data-range]")];
   let latestEvents = [];
+  let visibleEvents = [];
+  let sortKey = "at";
+  let sortDir = "desc";
+  let activePreset = "";
 
   function setStatus(message, tone) {
     status.textContent = message;
     if (tone) status.dataset.tone = tone;
     else delete status.dataset.tone;
+  }
+
+  function eventValue(event, key) {
+    if (key === "status") return Number(event.status) || 0;
+    if (key === "call") return event.call || "provider";
+    return event[key] == null ? "" : String(event[key]);
+  }
+
+  function formatTime(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+    });
   }
 
   function eventLine(event) {
@@ -1531,40 +1571,221 @@
     return [`${events.length} recent provider call${events.length === 1 ? "" : "s"}.`, ...events.map(eventLine)].join("\n\n");
   }
 
-  function render(events) {
-    latestEvents = Array.isArray(events) ? events : [];
+  function contains(value, query) {
+    if (!query) return true;
+    return String(value || "").toLowerCase().includes(query);
+  }
+
+  function rangeBound(input) {
+    if (!input.value) return null;
+    const date = new Date(input.value);
+    return Number.isNaN(date.getTime()) ? null : date.getTime();
+  }
+
+  function pad(value) {
+    return String(value).padStart(2, "0");
+  }
+
+  function toLocalInput(date) {
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  }
+
+  function startOfDay(date) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  }
+
+  function applyPreset(name) {
+    const now = new Date();
+    let from = now;
+    let to = now;
+    if (name === "30m") from = new Date(now.getTime() - 30 * 60 * 1000);
+    else if (name === "1h") from = new Date(now.getTime() - 60 * 60 * 1000);
+    else if (name === "today") from = startOfDay(now);
+    else if (name === "yesterday") {
+      from = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+      to = new Date(from.getFullYear(), from.getMonth(), from.getDate(), 23, 59, 59);
+    } else if (name === "week") {
+      from = startOfDay(now);
+      from.setDate(from.getDate() - from.getDay());
+    } else {
+      return;
+    }
+    activePreset = name;
+    fromInput.value = toLocalInput(from);
+    toInput.value = toLocalInput(to);
+    updatePresetButtons();
+    renderTable();
+  }
+
+  function updatePresetButtons() {
+    for (const button of presetButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.range === activePreset));
+    }
+  }
+
+  function matchesFilters(event) {
+    const call = callSelect.value;
+    const outcome = outcomeSelect.value;
+    const query = filterInput.value.trim().toLowerCase();
+    const action = actionInput.value.trim().toLowerCase();
+    const client = clientInput.value.trim().toLowerCase();
+    const http = statusInput.value.trim().toLowerCase();
+    const error = errorInput.value.trim().toLowerCase();
+    const from = rangeBound(fromInput);
+    const to = rangeBound(toInput);
+    const at = event.at ? new Date(event.at).getTime() : NaN;
+    if (from != null && (Number.isNaN(at) || at < from)) return false;
+    if (to != null && (Number.isNaN(at) || at > to)) return false;
+    if (call && (event.call || "provider") !== call) return false;
+    if (outcome && (event.outcome || "") !== outcome) return false;
+    if (!contains(event.actionId, action)) return false;
+    if (!contains(event.clientId, client)) return false;
+    if (!contains(event.status ? String(event.status) : "", http)) return false;
+    if (!contains(event.providerError, error)) return false;
+    if (!query) return true;
+    const haystack = [
+      event.at,
+      formatTime(event.at),
+      event.call || "provider",
+      event.actionId,
+      event.clientId,
+      event.status ? String(event.status) : "",
+      event.status ? `HTTP ${event.status}` : "",
+      event.outcome,
+      event.providerError,
+    ].filter(Boolean).join(" ").toLowerCase();
+    return haystack.includes(query);
+  }
+
+  function compareEvents(left, right) {
+    const a = eventValue(left, sortKey);
+    const b = eventValue(right, sortKey);
+    let order = 0;
+    if (typeof a === "number" && typeof b === "number") order = a - b;
+    else order = String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+    if (order === 0) order = String(left.at || "").localeCompare(String(right.at || ""));
+    return sortDir === "asc" ? order : -order;
+  }
+
+  function updateSortHeaders() {
+    for (const button of sortButtons) {
+      const header = button.closest("th");
+      if (!header) continue;
+      if (button.dataset.sort === sortKey) {
+        header.setAttribute("aria-sort", sortDir === "asc" ? "ascending" : "descending");
+      } else {
+        header.setAttribute("aria-sort", "none");
+      }
+    }
+  }
+
+  function fillCallOptions(events) {
+    const selected = callSelect.value;
+    const calls = [...new Set(events.map((event) => event.call || "provider"))].sort((a, b) => a.localeCompare(b));
+    const known = new Set(["command", "history", ...calls]);
+    callSelect.replaceChildren();
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = "All calls";
+    callSelect.append(all);
+    for (const call of [...known].sort((a, b) => a.localeCompare(b))) {
+      const option = document.createElement("option");
+      option.value = call;
+      option.textContent = call;
+      callSelect.append(option);
+    }
+    callSelect.value = [...callSelect.options].some((option) => option.value === selected) ? selected : "";
+  }
+
+  function fillOutcomeOptions(events) {
+    const selected = outcomeSelect.value;
+    const outcomes = [...new Set(events.map((event) => event.outcome).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const known = new Set(["ok", ...outcomes]);
+    outcomeSelect.replaceChildren();
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = "All outcomes";
+    outcomeSelect.append(all);
+    for (const outcome of [...known].sort((a, b) => a.localeCompare(b))) {
+      const option = document.createElement("option");
+      option.value = outcome;
+      option.textContent = outcome;
+      outcomeSelect.append(option);
+    }
+    outcomeSelect.value = [...outcomeSelect.options].some((option) => option.value === selected) ? selected : "";
+  }
+
+  function cell(text, className) {
+    const td = document.createElement("td");
+    if (className) td.className = className;
+    td.textContent = text;
+    return td;
+  }
+
+  function renderTable() {
+    visibleEvents = latestEvents.filter(matchesFilters).sort(compareEvents);
     list.replaceChildren();
+    updateSortHeaders();
+    emptyFilter.hidden = true;
+    const from = rangeBound(fromInput);
+    const to = rangeBound(toInput);
+    if (from != null && to != null && from > to) {
+      tableWrap.hidden = latestEvents.length === 0;
+      emptyFilter.hidden = latestEvents.length === 0;
+      if (latestEvents.length === 0) {
+        setStatus("No provider calls recorded yet.");
+        return;
+      }
+      setStatus("The From time is after the To time.", "alert");
+      emptyFilter.hidden = false;
+      emptyFilter.textContent = "Choose a From time that is before the To time.";
+      return;
+    }
+    emptyFilter.textContent = "No logs match these filters.";
     if (latestEvents.length === 0) {
-      list.hidden = true;
+      tableWrap.hidden = true;
       setStatus("No provider calls recorded yet.");
       return;
     }
-    list.hidden = false;
-    setStatus(`${latestEvents.length} recent provider call${latestEvents.length === 1 ? "" : "s"}.`);
-    events = latestEvents;
-    for (const event of events) {
-      const row = document.createElement("div");
-      row.className = "diag-row";
-      const meta = document.createElement("p");
-      meta.className = "diag-meta";
-      const parts = [
-        event.at || "",
-        event.call || "provider",
-        event.actionId || "",
-        event.clientId || "",
-        event.status ? `HTTP ${event.status}` : "",
-        event.outcome || "",
-      ].filter(Boolean);
-      meta.textContent = parts.join(" · ");
-      row.append(meta);
-      if (event.providerError) {
-        const error = document.createElement("p");
-        error.className = "hint diag-error";
-        error.textContent = event.providerError;
-        row.append(error);
-      }
+    tableWrap.hidden = false;
+    if (visibleEvents.length === 0) {
+      emptyFilter.hidden = false;
+      setStatus(`Showing 0 of ${latestEvents.length} recent provider call${latestEvents.length === 1 ? "" : "s"}.`);
+      return;
+    }
+    const shown = visibleEvents.length;
+    const total = latestEvents.length;
+    setStatus(shown === total
+      ? `${total} recent provider call${total === 1 ? "" : "s"}.`
+      : `Showing ${shown} of ${total} recent provider call${total === 1 ? "" : "s"}.`);
+    for (const event of visibleEvents) {
+      const row = document.createElement("tr");
+      const failed = event.outcome && event.outcome !== "ok";
+      row.dataset.outcome = failed ? "failed" : "ok";
+      const time = cell(formatTime(event.at) || event.at || "—", "diag-time");
+      if (event.at) time.title = event.at;
+      row.append(time);
+      row.append(cell(event.call || "provider"));
+      row.append(cell(event.actionId || "—", "diag-action"));
+      row.append(cell(event.clientId || "—", "diag-client"));
+      row.append(cell(event.status ? String(event.status) : "—", "diag-status"));
+      const outcomeCell = document.createElement("td");
+      const pill = document.createElement("span");
+      pill.className = "diag-pill";
+      pill.dataset.tone = failed ? "failed" : "ok";
+      pill.textContent = event.outcome || "—";
+      outcomeCell.append(pill);
+      row.append(outcomeCell);
+      row.append(cell(event.providerError || "—", "diag-error"));
       list.append(row);
     }
+  }
+
+  function render(events) {
+    latestEvents = Array.isArray(events) ? events : [];
+    fillCallOptions(latestEvents);
+    fillOutcomeOptions(latestEvents);
+    renderTable();
   }
 
   async function loadDiagnostics() {
@@ -1577,7 +1798,10 @@
       render(body.events);
     } catch (error) {
       latestEvents = [];
-      list.hidden = true;
+      visibleEvents = [];
+      list.replaceChildren();
+      tableWrap.hidden = true;
+      emptyFilter.hidden = true;
       setStatus(error.message, "alert");
     } finally {
       refreshButton.disabled = false;
@@ -1585,13 +1809,18 @@
   }
 
   async function copyDiagnostics() {
-    const text = diagnosticsText(latestEvents);
+    const events = latestEvents.length === 0 ? latestEvents : visibleEvents;
+    const text = latestEvents.length > 0 && events.length === 0
+      ? "No logs match these filters."
+      : diagnosticsText(events);
     try {
       if (!navigator.clipboard || !navigator.clipboard.writeText) {
         throw new Error("Copy is unavailable in this browser.");
       }
       await navigator.clipboard.writeText(text);
-      setStatus("Copied provider diagnostics.");
+      if (events.length === 0) setStatus("Copied provider diagnostics.");
+      else if (events.length === latestEvents.length) setStatus("Copied provider diagnostics.");
+      else setStatus(`Copied ${events.length} matching provider call${events.length === 1 ? "" : "s"}.`);
     } catch (error) {
       setStatus(error.message || "Could not copy provider diagnostics.", "alert");
     }
@@ -1606,12 +1835,68 @@
     }
   }
 
+  function clearFilters() {
+    filterInput.value = "";
+    fromInput.value = "";
+    toInput.value = "";
+    activePreset = "";
+    updatePresetButtons();
+    callSelect.value = "";
+    actionInput.value = "";
+    clientInput.value = "";
+    statusInput.value = "";
+    outcomeSelect.value = "";
+    errorInput.value = "";
+    renderTable();
+  }
+
   refreshButton.addEventListener("click", () => {
     loadDiagnostics();
   });
   copyButton.addEventListener("click", () => {
     copyDiagnostics();
   });
+  clearButton.addEventListener("click", () => {
+    clearFilters();
+  });
+  for (const control of [filterInput, fromInput, toInput, actionInput, clientInput, statusInput, errorInput]) {
+    control.addEventListener("input", () => {
+      if (control === fromInput || control === toInput) {
+        activePreset = "";
+        updatePresetButtons();
+      }
+      renderTable();
+    });
+    control.addEventListener("change", () => {
+      if (control === fromInput || control === toInput) {
+        activePreset = "";
+        updatePresetButtons();
+      }
+      renderTable();
+    });
+  }
+  for (const button of presetButtons) {
+    button.addEventListener("click", () => {
+      applyPreset(button.dataset.range);
+    });
+  }
+  callSelect.addEventListener("change", () => {
+    renderTable();
+  });
+  outcomeSelect.addEventListener("change", () => {
+    renderTable();
+  });
+  for (const button of sortButtons) {
+    button.addEventListener("click", () => {
+      const nextKey = button.dataset.sort;
+      if (sortKey === nextKey) sortDir = sortDir === "asc" ? "desc" : "asc";
+      else {
+        sortKey = nextKey;
+        sortDir = nextKey === "at" || nextKey === "status" ? "desc" : "asc";
+      }
+      renderTable();
+    });
+  }
   if (settingsTab) {
     settingsTab.addEventListener("click", () => {
       loadDiagnostics();

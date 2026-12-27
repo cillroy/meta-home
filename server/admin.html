@@ -209,7 +209,7 @@
       margin: 1.15rem 0 0;
       font-weight: 500;
     }
-    #status[data-tone="alert"], #release-status[data-tone="alert"], #default-echo-status[data-tone="alert"], #unlock-code-status[data-tone="alert"], #auto-update-status[data-tone="alert"] { color: var(--error); }
+    #status[data-tone="alert"], #release-status[data-tone="alert"], #default-echo-status[data-tone="alert"], #unlock-code-status[data-tone="alert"], #auto-update-status[data-tone="alert"], #diagnostics-status[data-tone="alert"] { color: var(--error); }
     #editor[hidden], [hidden] { display: none !important; }
     .panel {
       padding: 1.2rem 1.25rem 1.3rem;
@@ -589,17 +589,139 @@
       gap: 1.25rem 2rem;
       align-items: start;
     }
-    #provider-diagnostics { grid-column: 1 / -1; }
-    .diag-list { display: grid; gap: 0.65rem; margin-top: 0.75rem; }
-    .diag-row {
-      padding: 0.75rem 0.85rem;
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      background: var(--inset);
-    }
-    .diag-meta { display: flex; flex-wrap: wrap; gap: 0.35rem 0.85rem; font-size: 0.86rem; }
-    .diag-error { margin: 0.4rem 0 0; overflow-wrap: anywhere; }
+    #provider-diagnostics { grid-column: 1 / -1; min-width: 0; }
+    .server-grid > * { min-width: 0; }
     .diag-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: flex-end; }
+    .diag-toolbar {
+      display: grid;
+      grid-template-columns: minmax(12rem, 1.4fr) minmax(10.5rem, 1fr) minmax(10.5rem, 1fr) auto;
+      gap: 0.7rem 0.75rem;
+      align-items: end;
+      margin-top: 0.95rem;
+    }
+    .diag-toolbar .device-filter { margin: 0; }
+    .diag-toolbar label,
+    .diag-column-filters label { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+    .diag-toolbar input,
+    .diag-toolbar select,
+    .diag-column-filters input,
+    .diag-column-filters select { min-width: 0; width: 100%; }
+    .diag-toolbar input[type="datetime-local"] { min-height: 46px; }
+    #clear-diagnostics-filters { min-height: 46px; }
+    .diag-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      grid-column: 1 / -1;
+    }
+    .diag-presets button {
+      min-height: 36px;
+      padding: 0.3rem 0.75rem;
+      font-size: 0.82rem;
+    }
+    .diag-presets button[aria-pressed="true"] {
+      border-color: color-mix(in srgb, var(--accent) 55%, var(--line-strong));
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: var(--ink);
+    }
+    .diag-column-filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr));
+      gap: 0.65rem 0.75rem;
+      margin-top: 0.75rem;
+    }
+    .diag-table-wrap {
+      margin-top: 0.85rem;
+      overflow: auto;
+      overscroll-behavior: contain;
+      max-width: 100%;
+      max-height: min(32rem, calc(100vh - 18rem));
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--inset);
+      scrollbar-width: thin;
+    }
+    .diag-table {
+      width: 100%;
+      min-width: 52rem;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    .diag-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+    .diag-table th,
+    .diag-table td {
+      padding: 0.62rem 0.75rem;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--line);
+    }
+    .diag-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: color-mix(in srgb, var(--panel-solid) 88%, var(--inset));
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .diag-table th button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      width: 100%;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+      justify-content: flex-start;
+    }
+    .diag-table th button:hover { background: transparent; color: var(--ink); }
+    .diag-table th button:active { transform: none; }
+    .diag-table th[aria-sort="ascending"] button::after,
+    .diag-table th[aria-sort="descending"] button::after {
+      content: "";
+      width: 0.42rem;
+      height: 0.42rem;
+      border-right: 1.6px solid currentColor;
+      border-bottom: 1.6px solid currentColor;
+      transform: rotate(45deg) translateY(-0.08rem);
+    }
+    .diag-table th[aria-sort="ascending"] button::after {
+      transform: rotate(-135deg) translateY(-0.08rem);
+    }
+    .diag-table tbody tr:last-child td { border-bottom: 0; }
+    .diag-table tbody tr:hover td { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+    .diag-table tbody tr[data-outcome="failed"] td { background: color-mix(in srgb, var(--error) 6%, transparent); }
+    .diag-table .diag-time,
+    .diag-table .diag-action,
+    .diag-table .diag-client,
+    .diag-table .diag-status { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .diag-table .diag-client,
+    .diag-table .diag-error { font-family: ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace; letter-spacing: 0; }
+    .diag-table .diag-error { overflow-wrap: anywhere; max-width: 24rem; }
+    .diag-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 1.45rem;
+      padding: 0.08rem 0.5rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+      color: var(--ink);
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .diag-pill[data-tone="ok"] { background: color-mix(in srgb, #2f7d4a 16%, transparent); }
+    .diag-pill[data-tone="failed"] { background: color-mix(in srgb, var(--error) 16%, transparent); color: var(--error); }
+    #diagnostics-filter-empty { margin: 0.75rem 0 0; }
     .server-head {
       display: flex;
       align-items: flex-start;
@@ -822,12 +944,24 @@
       line-height: 1.45;
     }
     @keyframes install-spin { to { transform: rotate(360deg); } }
+    @media (max-width: 1100px) {
+      .diag-toolbar { grid-template-columns: 1fr 1fr; }
+      .diag-toolbar .device-filter,
+      #clear-diagnostics-filters,
+      .diag-presets { grid-column: 1 / -1; }
+    }
     @media (max-width: 860px) {
       html { scroll-padding-top: 0; }
       .page { padding: 1.35rem 1rem 3.5rem; }
       h1 { font-size: 2rem; }
       .server-grid, .phrase-drawer { grid-template-columns: 1fr; }
       .server-head { flex-wrap: wrap; }
+      .diag-toolbar { grid-template-columns: 1fr; }
+      .diag-toolbar .device-filter,
+      #clear-diagnostics-filters { grid-column: 1 / -1; }
+      #clear-diagnostics-filters { width: 100%; }
+      .diag-column-filters { grid-template-columns: 1fr 1fr; }
+      .diag-table-wrap { max-height: 24rem; }
       .build-line { font-size: 1.2rem; }
       .catalog-bar {
         display: grid;
@@ -1096,7 +1230,7 @@
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg>
                 Provider diagnostics
               </h2>
-              <p class="hint">Recent Alexa command and history results. Each row shows the Cloudflare client ID that sent the command. Command text, replies, serials, and the unlock voice code stay off this list.</p>
+              <p class="hint">Recent Alexa command and history results. Each row shows the Cloudflare client ID that sent the command. Command text, replies, serials, and the unlock voice code stay off this table.</p>
             </div>
             <div class="diag-actions">
               <button id="copy-diagnostics" class="text-button" type="button">
@@ -1109,8 +1243,73 @@
               </button>
             </div>
           </div>
+          <div class="diag-toolbar">
+            <label class="device-filter" for="diagnostics-filter">
+              <span class="sr-only">Search all columns</span>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
+              <input id="diagnostics-filter" type="search" placeholder="Search all columns" aria-label="Search all columns" autocomplete="off" spellcheck="false">
+            </label>
+            <label for="diagnostics-from">From
+              <input id="diagnostics-from" type="datetime-local" step="1">
+            </label>
+            <label for="diagnostics-to">To
+              <input id="diagnostics-to" type="datetime-local" step="1">
+            </label>
+            <button id="clear-diagnostics-filters" class="text-button" type="button">Clear filters</button>
+            <div id="diagnostics-presets" class="diag-presets" role="group" aria-label="Time range presets">
+              <button type="button" data-range="30m" aria-pressed="false">Last 30 minutes</button>
+              <button type="button" data-range="1h" aria-pressed="false">Last hour</button>
+              <button type="button" data-range="today" aria-pressed="false">Today</button>
+              <button type="button" data-range="yesterday" aria-pressed="false">Yesterday</button>
+              <button type="button" data-range="week" aria-pressed="false">This week</button>
+            </div>
+          </div>
+          <div class="diag-column-filters">
+            <label for="diagnostics-call">Call
+              <select id="diagnostics-call">
+                <option value="">All calls</option>
+                <option value="command">command</option>
+                <option value="history">history</option>
+              </select>
+            </label>
+            <label for="diagnostics-action">Action
+              <input id="diagnostics-action" type="search" placeholder="Any action" autocomplete="off" spellcheck="false">
+            </label>
+            <label for="diagnostics-client">Client ID
+              <input id="diagnostics-client" type="search" placeholder="Any client ID" autocomplete="off" spellcheck="false">
+            </label>
+            <label for="diagnostics-http">HTTP
+              <input id="diagnostics-http" type="search" placeholder="Any status" autocomplete="off" spellcheck="false" inputmode="numeric">
+            </label>
+            <label for="diagnostics-outcome">Outcome
+              <select id="diagnostics-outcome">
+                <option value="">All outcomes</option>
+                <option value="ok">ok</option>
+              </select>
+            </label>
+            <label for="diagnostics-error">Provider error
+              <input id="diagnostics-error" type="search" placeholder="Any error" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
           <p id="diagnostics-status" class="hint" role="status">No provider calls recorded yet.</p>
-          <div id="diagnostics-list" class="diag-list" hidden></div>
+          <p id="diagnostics-filter-empty" class="hint" hidden>No logs match these filters.</p>
+          <div id="diagnostics-table-wrap" class="diag-table-wrap" hidden>
+            <table id="diagnostics-table" class="diag-table">
+              <caption>Recent provider diagnostics</caption>
+              <thead>
+                <tr>
+                  <th scope="col" aria-sort="descending"><button type="button" data-sort="at">Time</button></th>
+                  <th scope="col" aria-sort="none"><button type="button" data-sort="call">Call</button></th>
+                  <th scope="col" aria-sort="none"><button type="button" data-sort="actionId">Action</button></th>
+                  <th scope="col" aria-sort="none"><button type="button" data-sort="clientId">Client ID</button></th>
+                  <th scope="col" aria-sort="none"><button type="button" data-sort="status">HTTP</button></th>
+                  <th scope="col" aria-sort="none"><button type="button" data-sort="outcome">Outcome</button></th>
+                  <th scope="col" aria-sort="none"><button type="button" data-sort="providerError">Provider error</button></th>
+                </tr>
+              </thead>
+              <tbody id="diagnostics-list"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
