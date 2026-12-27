@@ -214,6 +214,9 @@ func (c *dockerClient) Swap(ctx context.Context, project, service, image string,
 	if err != nil {
 		return swapResult{}, err
 	}
+	if err := ensureMetaHomeLogPersistence(doc, service); err != nil {
+		return swapResult{}, err
+	}
 	original := containerName(active)
 	networks := endpoints(doc, service)
 	if len(networks) == 0 {

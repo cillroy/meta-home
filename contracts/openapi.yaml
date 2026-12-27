@@ -189,7 +189,7 @@ paths:
   /v1/admin/diagnostics:
     get:
       summary: Read recent redacted provider diagnostics
-      description: Requires the same administrator identity as the catalog editor. Returns a short in-memory list of recent command and history calls with time, action ID, Cloudflare service-token client ID, HTTP status, outcome, and a redacted provider error. Command text, Alexa replies, utterances, Echo serials, tokens, and the unlock voice code are omitted.
+      description: Requires the same administrator identity as the catalog editor. Returns a short list of recent command and history calls with time, action ID, Cloudflare service-token client ID, HTTP status, outcome, and a redacted provider error. When host logs are mounted, that list is stored in logs/provider-diagnostics.json and reloaded after a container recreate. Command text, Alexa replies, utterances, Echo serials, tokens, and the unlock voice code are omitted.
       security:
         - CloudflareIdentity: []
       responses:

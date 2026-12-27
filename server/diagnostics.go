@@ -31,6 +31,7 @@ type providerDiagnostics struct {
 	events []providerDiagnostic
 	limit  int
 	now    func() time.Time
+	path   string
 }
 
 type diagnosticSink interface {
@@ -91,6 +92,7 @@ func (d *providerDiagnostics) add(event providerDiagnostic) {
 	if len(d.events) > d.limit {
 		d.events = append([]providerDiagnostic(nil), d.events[len(d.events)-d.limit:]...)
 	}
+	d.persistLocked()
 }
 
 func (d *providerDiagnostics) list() []providerDiagnostic {

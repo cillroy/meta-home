@@ -24,6 +24,7 @@ func main() {
 	if healthcheck {
 		os.Exit(runHealthcheck())
 	}
+	ensureHostLogDir()
 
 	login := firstEnv("META_HOME_REGISTRY_LOGIN_SERVER", "META_HOME_ACR_LOGIN_SERVER", "ACR_LOGIN_SERVER")
 	if login == "" {

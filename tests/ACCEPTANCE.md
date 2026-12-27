@@ -143,7 +143,8 @@ alexaproxy
 - [x] Named volume `alexaproxy-state` is mounted at `/data`.
 - [ ] `/data/credentials.json` exists after successful authentication.
 - [x] `/data/credentials.json` remains available after alexaproxy container recreation.
-- [ ] After Compose mounts host `./logs`, `logs/meta-home.log` still contains earlier Meta Home JSON lines following a container upgrade or recreation.
+- [x] After Compose mounts host `./logs`, `logs/meta-home.log` still contains earlier Meta Home JSON lines following a container upgrade or recreation.
+- [ ] After Compose mounts host `./logs`, `/admin` provider diagnostics still show earlier rows following a container upgrade or recreation.
 - [ ] Implemented healthchecks reflect actual verified application/provider behavior.
 - [ ] Same canonical Compose model is usable across current host targets.
 - [x] Update script selects the highest common numeric ACR build tag, supports an explicit build override, and rejects tags missing from either repository.
@@ -386,7 +387,7 @@ Only applicable after implemented:
 - [x] Dockerfiles contain no real secrets.
 - [ ] Built images contain no intended credentials.
 - [ ] Normal logs contain no credentials.
-- [ ] Host `logs/meta-home.log` and `logs/upgrader.log` contain no credentials and stay out of Git.
+- [ ] Host `logs/meta-home.log`, `logs/provider-diagnostics.json`, and `logs/upgrader.log` contain no credentials and stay out of Git.
 - [ ] CI artifacts contain no credentials.
 - [x] Provider state is excluded from Git/artifacts.
 - [ ] Docker/ACR local authentication state is excluded from Git.
@@ -806,6 +807,22 @@ Expected result: after a spoken yes, the Level front door unlocks and locks. Unl
 Actual result: the operator reports both commands worked. He visually watched the deadbolt unlock and lock.
 Pass/fail: Pass for this glasses unlock and lock with spoken confirmation and a visible deadbolt change.
 Known limitations: glasses model, phone lock state, network type, server build number, Logcat, and server logs were not recorded. Alexa spoken replies were not separately reported. A missing yes, walking-home use, and `/admin` diagnostics copy were not part of this report. Fail-closed unlock cases remain covered by server tests.
+```
+
+### E19 - Host Meta Home logs survive container recreation (2026-12-27)
+
+```text
+Date: 2026-12-27
+Tester: operator report from the deployment host
+Target/device/host: the deployment host, Compose folder C:\Users\culle\meta-home, meta-home build 894
+Test performed:
+  - The running meta-home container was missing ./logs:/app/logs and META_HOME_LOG_DIR because the host compose.yml was stale.
+  - Host compose.yml was updated with the logs mount and log-directory environment, the logs directory was created, and meta-home was recreated with Compose.
+  - meta-home was recreated a second time, then logs/meta-home.log was read.
+Expected result: earlier JSON lines remain in logs/meta-home.log after container recreation.
+Actual result: after the first recreate, the host file contained file logging enabled and meta-home listening for version 894. After the second recreate, those earlier lines remained and later stop/start lines were appended. The container then had C:\Users\culle\meta-home\logs mounted at /app/logs and META_HOME_LOG_DIR=/app/logs.
+Pass/fail: Pass for host meta-home.log persistence across Compose recreation on this host.
+Known limitations: /admin provider diagnostics were still in-memory on build 894 and cleared on recreate. This evidence does not cover an /admin image install or the later diagnostics persistence change.
 ```
 
 ## Related Documents

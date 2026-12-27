@@ -238,7 +238,7 @@ After deployment verify, as applicable:
 5. One harmless allow-listed action succeeds.
 6. Cloudflare route reaches Meta Home. The Windows host path is evidenced in `tests/ACCEPTANCE.md` E3. Repeat this check on any new host.
 7. alexaproxy is not publicly exposed.
-8. For a lock or unlock test, `docker compose logs meta-home` shows confirmation issued/accepted and the alexaproxy command outcome. Those logs include the action ID. A failed command or history read also includes a redacted provider error. They omit tokens, Echo serials, confirmation IDs, and the unlock voice code. The same JSON lines are also written to host `logs/meta-home.log`, which remains after a container upgrade.
+8. For a lock or unlock test, `docker compose logs meta-home` shows confirmation issued/accepted and the alexaproxy command outcome. Those logs include the action ID. A failed command or history read also includes a redacted provider error. They omit tokens, Echo serials, confirmation IDs, and the unlock voice code. The same JSON lines are also written to host `logs/meta-home.log`, which remains after a container upgrade. `/admin` provider diagnostics are kept in `logs/provider-diagnostics.json`.
 
 Do not report the deployment complete if the container is running but the provider cannot execute the intended action.
 
@@ -310,14 +310,15 @@ On Linux hosts, grant the nonroot Meta Home container user write permission to t
 
 Docker keeps container stdout only for the life of that container. An `/admin` install, automatic update, `scripts/Update-MetaHome.ps1`, or `docker compose up -d` after a new image recreates `meta-home` and `alexaproxy` and then removes the previous containers, so `docker compose logs` shows only the new containers.
 
-Compose mounts host `./logs` at `/app/logs` in `meta-home`. The server still writes JSON to stdout, and it also appends the same lines to `logs/meta-home.log`. The current file rotates at 10 MiB and keeps five older files (`meta-home.log.1` through `meta-home.log.5`). The opt-in upgrader writes `logs/upgrader.log` through the deployment-directory mount at `/deploy`. Both files use the existing redaction rules: action IDs, outcomes, and redacted provider errors may appear; tokens, the unlock voice code, and other secrets must not.
+Compose mounts host `./logs` at `/app/logs` in `meta-home`. The server still writes JSON to stdout, and it also appends the same lines to `logs/meta-home.log`. The current file rotates at 10 MiB and keeps five older files (`meta-home.log.1` through `meta-home.log.5`). `/admin` provider diagnostics are stored in `logs/provider-diagnostics.json` and reloaded after a container recreate. If that file is missing, Meta Home rebuilds the recent rows from the host JSON logs. The opt-in upgrader writes `logs/upgrader.log` through the deployment-directory mount at `/deploy`. Those files use the existing redaction rules: action IDs, outcomes, and redacted provider errors may appear; tokens, the unlock voice code, and other secrets must not.
 
 `alexaproxy` and `cloudflared` still use Docker's container logs only.
 
-A published image install from `/admin` copies the running container's mounts. After this log directory is added to `compose.yml`, recreate the stack once with Compose so the new mount and log-directory environment are present. Later image installs then keep writing to the same host files. If the directory is missing or not writable, Meta Home continues with stdout only and logs `file logging unavailable`.
+A published image install from `/admin` copies the running container's mounts, then restores `./logs` at `/app/logs` and `META_HOME_LOG_DIR=/app/logs` when those are missing. The upgrader also creates the host `logs` directory if needed. After this log directory is added to `compose.yml`, the next `/admin` install or a Compose recreate applies the mount. If the directory is missing or not writable, Meta Home continues with stdout only and logs `file logging unavailable`.
 
 ```text
 logs/meta-home.log
+logs/provider-diagnostics.json
 logs/upgrader.log
 ```
 

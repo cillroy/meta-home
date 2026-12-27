@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -83,7 +84,7 @@ func NewServer(cfg ServerConfig) *Server {
 		autoUpdateKick: make(chan struct{}, 1),
 		providerGate:   make(chan struct{}, 1),
 	}
-	s.diagnostics = newProviderDiagnostics(providerDiagnosticLimit, func() time.Time { return s.now() })
+	s.diagnostics = openProviderDiagnostics(strings.TrimSpace(os.Getenv("META_HOME_LOG_DIR")), providerDiagnosticLimit, func() time.Time { return s.now() })
 	if sink, ok := cfg.Adapter.(diagnosticSink); ok {
 		sink.setDiagnostics(s.diagnostics)
 	}

@@ -78,7 +78,7 @@ alexaproxy
 - [x] Keep alexaproxy private.
 - [x] Route Cloudflare only to Meta Home.
 - [ ] Mount the named `alexaproxy-state` volume at `/data`.
-- [ ] Mount host `./logs` so Meta Home JSON logs survive container recreation.
+- [ ] Mount host `./logs` so Meta Home JSON logs and `/admin` provider diagnostics survive container recreation.
 - [ ] Verify `/data/credentials.json` survives container restart and recreation.
 - [ ] Add service healthchecks using verified service commands/endpoints.
 - [ ] Do not introduce Kubernetes, AKS, Swarm, or another orchestrator.

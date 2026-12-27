@@ -102,13 +102,13 @@ func (p *alexaproxyAdapter) Execute(ctx context.Context, a Action) error {
 	}
 	resp, err := p.do(ctx, http.MethodPost, "/command", body)
 	if err != nil {
-		slog.Warn("alexaproxy command failed", "actionId", a.ID, "target", a.Target, "outcome", outcome(err))
+		slog.Warn("alexaproxy command failed", diagnosticLogAttrs(ctx, a.ID, 0, err, "")...)
 		p.recordDiagnostic(ctx, a.ID, "command", 0, err, "")
 		return err
 	}
 	status := resp.StatusCode
 	err, detail := p.interpret(resp)
-	logAlexaproxyCommand(a.ID, a.Target, true, status, err, detail)
+	logAlexaproxyCommand(ctx, a.ID, a.Target, true, status, err, detail)
 	p.recordDiagnostic(ctx, a.ID, "command", status, err, detail)
 	return err
 }
@@ -122,13 +122,13 @@ func (p *alexaproxyAdapter) Command(ctx context.Context, a Action, text string) 
 	}
 	resp, err := p.do(ctx, http.MethodPost, "/command", body)
 	if err != nil {
-		slog.Warn("alexaproxy command failed", "actionId", a.ID, "outcome", outcome(err))
+		slog.Warn("alexaproxy command failed", diagnosticLogAttrs(ctx, a.ID, 0, err, "")...)
 		p.recordDiagnostic(ctx, a.ID, "command", 0, err, "")
 		return err
 	}
 	status := resp.StatusCode
 	err, detail := p.interpret(resp)
-	logAlexaproxyCommand(a.ID, "", false, status, err, detail)
+	logAlexaproxyCommand(ctx, a.ID, "", false, status, err, detail)
 	p.recordDiagnostic(ctx, a.ID, "command", status, err, detail)
 	return err
 }
@@ -139,7 +139,7 @@ func (p *alexaproxyAdapter) Command(ctx context.Context, a Action, text string) 
 func (p *alexaproxyAdapter) History(ctx context.Context) ([]AlexaHistoryRecord, error) {
 	resp, err := p.do(ctx, http.MethodGet, "/history?limit=20", nil)
 	if err != nil {
-		slog.Warn("alexaproxy history failed", "outcome", outcome(err))
+		slog.Warn("alexaproxy history failed", diagnosticLogAttrs(ctx, diagnosticAction(ctx), 0, err, "")...)
 		p.recordDiagnostic(ctx, "", "history", 0, err, "")
 		return nil, err
 	}
@@ -156,7 +156,7 @@ func (p *alexaproxyAdapter) History(ctx context.Context) ([]AlexaHistoryRecord, 
 	_ = json.Unmarshal(raw, &upstreamError)
 	detail := strings.TrimSpace(upstreamError.Error)
 	if upstreamError.LoginRequired {
-		logAlexaproxyHistory(resp.StatusCode, ErrProviderAuthRequired, detail)
+		logAlexaproxyHistory(ctx, resp.StatusCode, ErrProviderAuthRequired, detail)
 		p.recordDiagnostic(ctx, "", "history", resp.StatusCode, ErrProviderAuthRequired, detail)
 		return nil, ErrProviderAuthRequired
 	}
@@ -166,7 +166,7 @@ func (p *alexaproxyAdapter) History(ctx context.Context) ([]AlexaHistoryRecord, 
 		if providerRateLimited(detail) {
 			fail = ErrProviderRateLimited
 		}
-		logAlexaproxyHistory(resp.StatusCode, fail, detail)
+		logAlexaproxyHistory(ctx, resp.StatusCode, fail, detail)
 		p.recordDiagnostic(ctx, "", "history", resp.StatusCode, fail, detail)
 		return nil, fail
 	}
@@ -177,10 +177,11 @@ func (p *alexaproxyAdapter) History(ctx context.Context) ([]AlexaHistoryRecord, 
 		Response  string `json:"alexaResponse"`
 	}
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		logAlexaproxyHistory(resp.StatusCode, ErrProviderUnavailable, "unreadable")
+		logAlexaproxyHistory(ctx, resp.StatusCode, ErrProviderUnavailable, "unreadable")
 		p.recordDiagnostic(ctx, "", "history", resp.StatusCode, ErrProviderUnavailable, "unreadable")
 		return nil, ErrProviderUnavailable
 	}
+	logAlexaproxyHistory(ctx, resp.StatusCode, nil, "")
 	p.recordDiagnostic(ctx, "", "history", resp.StatusCode, nil, "")
 	records := make([]AlexaHistoryRecord, 0, len(parsed))
 	for _, item := range parsed {
@@ -407,27 +408,32 @@ func (p *alexaproxyAdapter) interpret(resp *http.Response) (error, string) {
 
 // logAlexaproxyHistory records the history outcome. Reply text is never logged,
 // and any provider error is redacted before logging.
-func logAlexaproxyHistory(status int, err error, detail string) {
-	attrs := []any{"status", status, "outcome", outcome(err)}
-	if err != nil {
-		if redacted := redactProviderError(detail); redacted != "" {
-			attrs = append(attrs, "providerError", redacted)
-		}
-	}
-	slog.Info("alexaproxy history", attrs...)
+func logAlexaproxyHistory(ctx context.Context, status int, err error, detail string) {
+	slog.Info("alexaproxy history", diagnosticLogAttrs(ctx, diagnosticAction(ctx), status, err, detail)...)
 }
 
-func logAlexaproxyCommand(actionID, target string, includeTarget bool, status int, err error, detail string) {
-	attrs := []any{"actionId", actionID, "status", status, "outcome", outcome(err)}
+func logAlexaproxyCommand(ctx context.Context, actionID, target string, includeTarget bool, status int, err error, detail string) {
+	attrs := diagnosticLogAttrs(ctx, actionID, status, err, detail)
 	if includeTarget {
 		attrs = append(attrs, "target", target)
 	}
+	slog.Info("alexaproxy command", attrs...)
+}
+
+func diagnosticLogAttrs(ctx context.Context, actionID string, status int, err error, detail string) []any {
+	attrs := []any{"status", status, "outcome", outcome(err)}
+	if actionID != "" {
+		attrs = append(attrs, "actionId", actionID)
+	}
+	if clientID := diagnosticClient(ctx); clientID != "" {
+		attrs = append(attrs, "clientId", clientID)
+	}
 	if err != nil {
 		if redacted := redactProviderError(detail); redacted != "" {
 			attrs = append(attrs, "providerError", redacted)
 		}
 	}
-	slog.Info("alexaproxy command", attrs...)
+	return attrs
 }
 
 var (

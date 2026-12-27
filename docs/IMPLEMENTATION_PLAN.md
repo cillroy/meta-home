@@ -247,7 +247,8 @@ The operator asked to build this after the 2026-12-23 unlock logs. The panel, re
 
 The 8:18 PM CT unlock on build 874 sent the unlock phrase successfully. Every following `GET /history` returned 502, so Meta Home never saw the Echo voice-code prompt and never submitted the saved code. A later Compose-network check showed the history failure is Amazon `history API error 429`, with an HTML automated-access rate-limit page. On build 874, `meta-home` logged `alexaproxy history failed` only when the history HTTP call itself failed, so those 502 responses left no Meta Home history-error line.
 
-- [x] Keep a short in-memory list of recent provider calls in `meta-home`: time, action ID, Cloudflare client ID, call type (`command` or `history`), HTTP status, and a redacted provider error.
+- [x] Keep a short list of recent provider calls in `meta-home`: time, action ID, Cloudflare client ID, call type (`command` or `history`), HTTP status, and a redacted provider error.
+- [x] Persist that list in host `logs/provider-diagnostics.json` and reload it after a container recreate.
 - [x] Show that list on `/admin` behind the existing administrator Cloudflare Access check.
 - [x] Omit command text, Alexa replies, utterances, Echo serials, tokens, and the unlock voice code.
 - [x] Keep alexaproxy private. Do not add a Cloudflare route to alexaproxy, and do not give `meta-home` the Docker socket.
@@ -262,10 +263,11 @@ The 8:18 PM CT unlock on build 874 sent the unlock phrase successfully. Every fo
 
 ### Host log files
 
-Container stdout is deleted when an upgrade recreates `meta-home`. Compose mounts host `./logs`, and Meta Home appends the same redacted JSON lines to `logs/meta-home.log`. The upgrader appends install lines to `logs/upgrader.log`. Live host verification after an upgrade is still open.
+Container stdout is deleted when an upgrade recreates `meta-home`. Compose mounts host `./logs`, and Meta Home appends the same redacted JSON lines to `logs/meta-home.log`. `/admin` provider diagnostics are stored in `logs/provider-diagnostics.json`. The upgrader appends install lines to `logs/upgrader.log`. Host `meta-home.log` persistence was verified on the deployment host on 2026-12-27. Live `/admin` diagnostics persistence still needs a published build that includes the reload.
 
 - [x] Keep Meta Home JSON logs on the host across container recreation, with size rotation.
 - [x] Keep the same secret-redaction rules for those host files.
+- [x] Make an `/admin` image install restore the `./logs` mount and `META_HOME_LOG_DIR` when the previous container was missing them.
 
 
 ## Versioning and Rollback

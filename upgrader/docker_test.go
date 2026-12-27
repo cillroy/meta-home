@@ -136,6 +136,18 @@ func TestSwapReplacesTheContainerWithoutDroppingItsNetwork(t *testing.T) {
 	if host["NetworkMode"] != "meta-home_frontend" {
 		t.Fatalf("network mode = %#v", host["NetworkMode"])
 	}
+	binds, _ := host["Binds"].([]any)
+	joinedBinds := make([]string, 0, len(binds))
+	for _, item := range binds {
+		joinedBinds = append(joinedBinds, item.(string))
+	}
+	bindText := strings.Join(joinedBinds, "\n")
+	if !strings.Contains(bindText, "/host/config:/app/config") || !strings.Contains(bindText, "/host/logs:/app/logs") {
+		t.Fatalf("binds = %s", bindText)
+	}
+	if !strings.Contains(text, "META_HOME_LOG_DIR=/app/logs") {
+		t.Fatalf("env = %s", text)
+	}
 }
 
 func TestPullSendsRegistryAuthWithoutAcceptingAnotherImage(t *testing.T) {
