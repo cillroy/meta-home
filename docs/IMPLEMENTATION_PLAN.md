@@ -263,7 +263,7 @@ The 8:18 PM CT unlock on build 874 sent the unlock phrase successfully. Every fo
 
 ### Host log files
 
-Container stdout is deleted when an upgrade recreates `meta-home`. Compose mounts host `./logs`, and Meta Home appends the same redacted JSON lines to `logs/meta-home.log`. `/admin` provider diagnostics are stored in `logs/provider-diagnostics.json`. The upgrader appends install lines to `logs/upgrader.log`. Host `meta-home.log` persistence was verified on the deployment host on 2026-12-27. Live `/admin` diagnostics persistence still needs a published build that includes the reload.
+Container stdout is deleted when an upgrade recreates `meta-home`. Compose mounts host `./logs`, and Meta Home appends the same redacted JSON lines to `logs/meta-home.log`. `/admin` provider diagnostics are stored in `logs/provider-diagnostics.json`. The upgrader appends install lines to `logs/upgrader.log`. After a healthy `/admin` install, the upgrader replaces itself with the matching published updater tag and removes leftover previous/helper containers plus older local images. Host `meta-home.log` persistence was verified on the deployment host on 2026-12-27. Live `/admin` diagnostics persistence still needs a published build that includes the reload.
 
 - [x] Keep Meta Home JSON logs on the host across container recreation, with size rotation.
 - [x] Keep the same secret-redaction rules for those host files.

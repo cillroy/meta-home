@@ -84,7 +84,7 @@ Rules:
 - Repository validation checks Compose; it does not dynamically generate the architecture.
 - Cloudflare public ingress terminates at `meta-home`, never `alexaproxy` or `upgrader`.
 - `alexaproxy` stays private to the Compose network.
-- `upgrader` is opt-in and private. It is the only service with the Docker socket and the registry pull identity. The admin page may ask it to install a numeric tag that exists in both `meta-home` and `meta-home-alexaproxy`. The same administrator can turn on automatic updates in `/admin` settings; `meta-home` then asks the upgrader to install the newest shared numeric tag. Automatic updates stay off until that setting is saved. After a healthy install, and when the upgrader starts, it deletes older local images for those repositories and for `meta-home-upgrader`, leaving the tags the running containers are using. Registry tags stay, so an older build can be pulled again. It does not update `cloudflared`.
+- `upgrader` is opt-in and private. It is the only service with the Docker socket and the registry pull identity. The admin page may ask it to install a numeric tag that exists in both `meta-home` and `meta-home-alexaproxy`. The same administrator can turn on automatic updates in `/admin` settings; `meta-home` then asks the upgrader to install the newest shared numeric tag. Automatic updates stay off until that setting is saved. After Meta Home is healthy on that tag, the upgrader updates itself to the matching `meta-home-upgrader` tag when that tag is published. After a healthy install, and when the upgrader starts, it deletes leftover previous/helper containers and older local images for those repositories and for `meta-home-upgrader`, leaving the tags the running containers are using. Registry tags stay, so an older build can be pulled again. It does not update `cloudflared`.
 - Provider-specific logic stays behind `AlexaAdapter`.
 - Persist alexaproxy authentication/runtime state outside ephemeral container layers.
 - Meta Home standardizes alexaproxy state inside the container at `/data` by starting alexaproxy with `serve --state-dir /data`.
@@ -190,7 +190,7 @@ Rules:
 - Image refs come from the host `.env` (`META_HOME_IMAGE_REF`, `ALEXA_PROXY_IMAGE_REF`, `META_HOME_UPGRADER_IMAGE_REF`).
 - Compose defaults are local tags for build-yourself deploys; they are not a locked public registry.
 - Registry login server, namespace, and repository names are host configuration (`META_HOME_REGISTRY_*`).
-- `/admin` may install a numeric tag from the preconfigured registry only. It must not change the registry host, image source, or credentials. Automatic updates, when enabled in `/admin` settings, use that same preconfigured registry and the private upgrader.
+- `/admin` may install a numeric tag from the preconfigured registry only. It must not change the registry host, image source, or credentials. Automatic updates, when enabled in `/admin` settings, use that same preconfigured registry and the private upgrader. After a healthy install, that upgrader updates itself to the matching published `meta-home-upgrader` tag.
 - Do not store registry credentials in Git.
 - Do not store registry credentials in `compose.yml`.
 - Do not store registry credentials in `.env.example`.

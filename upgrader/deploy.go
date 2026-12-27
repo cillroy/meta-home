@@ -26,6 +26,8 @@ type engine interface {
 	Restore(ctx context.Context, result swapResult) error
 	DiscardPrevious(ctx context.Context, result swapResult) error
 	PruneOldImages(ctx context.Context, repositories, keepRefs []string) (int, error)
+	StartUpgraderReplace(ctx context.Context, project, image, version string) error
+	CleanupLeftovers(ctx context.Context, project string) error
 }
 
 type job struct {
@@ -63,6 +65,10 @@ func (d *deployer) alexaRepository() string {
 		repo = repoAlexaproxy
 	}
 	return joinRepository(d.namespace, repo)
+}
+
+func (d *deployer) upgraderRepository() string {
+	return joinRepository(d.namespace, repoUpgrader)
 }
 
 func (d *deployer) snapshot() job {
@@ -163,7 +169,7 @@ func (d *deployer) begin(ctx context.Context, requested string) (string, string,
 	}
 	running, err := d.engine.CurrentImage(ctx, d.project, serviceHome)
 	if err == nil && running == version {
-		go d.removeOldImagesAsync()
+		go d.syncAfterCurrent(version)
 		return version, "already", nil
 	}
 	d.mu.Lock()
@@ -261,7 +267,12 @@ func (d *deployer) install(ctx context.Context, version string) (string, error) 
 	}
 	_ = d.engine.DiscardPrevious(ctx, home)
 	_ = d.engine.DiscardPrevious(ctx, alexa)
-	envErr := updateEnvFile(d.envFile, d.login, d.appRepository(), d.alexaRepository(), version)
+	_ = d.engine.CleanupLeftovers(ctx, d.project)
+	upgraderRepo := ""
+	if tag, err := d.engine.CurrentImage(ctx, d.project, serviceUpgrader); err == nil && tag == version {
+		upgraderRepo = d.upgraderRepository()
+	}
+	envErr := updateEnvFile(d.envFile, d.login, d.appRepository(), d.alexaRepository(), upgraderRepo, version)
 	if envErr != nil {
 		slog.Error("running build was not recorded", "version", version, "err", envErr)
 	}
@@ -271,11 +282,21 @@ func (d *deployer) install(ctx context.Context, version string) (string, error) 
 	} else if removed > 0 {
 		slog.Info("removed older local images", "version", version, "count", removed)
 	}
+	syncErr := d.syncUpgrader(ctx, version)
+	if syncErr != nil {
+		slog.Error("upgrader was not updated to the installed build", "version", version, "err", syncErr)
+	}
 	if envErr != nil {
 		return "Build " + version + " is running, but a later restart may return to the previous build because the deployment file could not be updated.", nil
 	}
 	if pruneErr != nil {
 		return "Build " + version + " is running. Older local images are still on this server.", nil
+	}
+	if syncErr != nil {
+		return "Build " + version + " is running. The updater is still on its previous image.", nil
+	}
+	if current, err := d.engine.CurrentImage(ctx, d.project, serviceUpgrader); err == nil && current != "" && current != version && d.reg != nil && d.upgraderTagPublished(ctx, version) {
+		return "Build " + version + " is running. The updater is moving to that build.", nil
 	}
 	if removed > 0 {
 		return "Build " + version + " is running. Older local copies were removed.", nil
@@ -283,11 +304,12 @@ func (d *deployer) install(ctx context.Context, version string) (string, error) 
 	return "Build " + version + " is running.", nil
 }
 
-func (d *deployer) removeOldImagesAsync() {
+func (d *deployer) syncAfterCurrent(version string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	d.opMu.Lock()
 	defer d.opMu.Unlock()
+	_ = d.engine.CleanupLeftovers(ctx, d.project)
 	appTag, appErr := d.engine.CurrentImage(ctx, d.project, serviceHome)
 	alexaTag, alexaErr := d.engine.CurrentImage(ctx, d.project, serviceAlexa)
 	if appErr != nil || alexaErr != nil {
@@ -296,11 +318,55 @@ func (d *deployer) removeOldImagesAsync() {
 	removed, err := d.pruneExcept(ctx, appTag, alexaTag)
 	if err != nil {
 		slog.Error("could not remove older local images", "err", err)
-		return
-	}
-	if removed > 0 {
+	} else if removed > 0 {
 		slog.Info("removed older local images", "count", removed)
 	}
+	if err := d.syncUpgrader(ctx, version); err != nil {
+		slog.Error("upgrader was not updated to the installed build", "version", version, "err", err)
+	}
+}
+
+func (d *deployer) syncUpgrader(ctx context.Context, version string) error {
+	if d.engine == nil || version == "" {
+		return nil
+	}
+	alexa, alexaErr := d.engine.CurrentImage(ctx, d.project, serviceAlexa)
+	if alexaErr != nil || alexa != version {
+		return nil
+	}
+	current, err := d.engine.CurrentImage(ctx, d.project, serviceUpgrader)
+	if err != nil || current == "" || current == version {
+		return nil
+	}
+	if d.reg == nil || !d.upgraderTagPublished(ctx, version) {
+		return nil
+	}
+	image := imageRef(d.login, d.upgraderRepository(), version)
+	slog.Info("updating upgrader to the installed build", "version", version)
+	if err := d.engine.Pull(ctx, image); err != nil {
+		return errors.New("could not pull the matching updater")
+	}
+	if err := d.engine.StartUpgraderReplace(ctx, d.project, image, version); err != nil {
+		return errors.New("could not start the updater replacement")
+	}
+	return nil
+}
+
+func (d *deployer) upgraderTagPublished(ctx context.Context, version string) bool {
+	if d.reg == nil {
+		return false
+	}
+	tags, err := d.reg.tags(ctx, d.upgraderRepository())
+	if err != nil {
+		slog.Error("could not list updater builds", "err", err)
+		return false
+	}
+	for _, tag := range tags {
+		if tag.Name == version {
+			return true
+		}
+	}
+	return false
 }
 
 func (d *deployer) pruneExcept(ctx context.Context, appTag, alexaTag string) (int, error) {

@@ -180,7 +180,7 @@ linux/arm64
 Security requirements:
 
 - Registry credentials never enter Git, container images, pipeline artifacts, Compose files, or normal logs.
-- `/admin` cannot change the registry host or credentials; it only installs allow-listed numeric tags from the preconfigured source. Settings can turn on automatic installs of the newest shared build. A healthy install then removes older local copies of those images.
+- `/admin` cannot change the registry host or credentials; it only installs allow-listed numeric tags from the preconfigured source. Settings can turn on automatic installs of the newest shared build. A healthy install then updates the updater to that same build when the matching updater image is published, and removes leftover containers and older local copies of those images.
 
 ---
 

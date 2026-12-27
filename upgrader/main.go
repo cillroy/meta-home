@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 
 func main() {
 	healthcheck := len(os.Args) > 1 && os.Args[1] == "healthcheck"
+	replace := len(os.Args) > 1 && os.Args[1] == "replace"
 	logger, logCloser := configureLogger(!healthcheck)
 	slog.SetDefault(logger)
 	if logCloser != nil {
@@ -25,6 +27,9 @@ func main() {
 		os.Exit(runHealthcheck())
 	}
 	ensureHostLogDir()
+	if replace {
+		os.Exit(runReplace(os.Args[2:]))
+	}
 
 	login := firstEnv("META_HOME_REGISTRY_LOGIN_SERVER", "META_HOME_ACR_LOGIN_SERVER", "ACR_LOGIN_SERVER")
 	if login == "" {
@@ -60,7 +65,17 @@ func main() {
 		logger.Error("registry repository or namespace is invalid")
 		os.Exit(1)
 	}
-	go deploy.removeOldImagesAsync()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		_ = engine.CleanupLeftovers(ctx, deploy.project)
+		version, err := engine.CurrentImage(ctx, deploy.project, serviceHome)
+		if err != nil {
+			slog.Error("could not inspect the running build", "err", err)
+			return
+		}
+		deploy.syncAfterCurrent(version)
+	}()
 	server := &http.Server{
 		Addr:              ":" + env("META_HOME_UPGRADER_PORT", "8080"),
 		Handler:           newHandler(token, deploy),

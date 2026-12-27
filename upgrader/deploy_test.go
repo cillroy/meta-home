@@ -10,11 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
 
 type fakeEngine struct {
+	mu           sync.Mutex
 	running      string
 	images       map[string]string
 	pulls        []string
@@ -28,9 +30,14 @@ type fakeEngine struct {
 	prunedRepos  []string
 	prunedKeep   []string
 	pruneDone    chan struct{}
+	replaceImage string
+	replaceDone  chan struct{}
+	cleanupCalls int
 }
 
 func (f *fakeEngine) CurrentImage(_ context.Context, _, service string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.images != nil {
 		if tag, ok := f.images[service]; ok {
 			return tag, nil
@@ -40,16 +47,27 @@ func (f *fakeEngine) CurrentImage(_ context.Context, _, service string) (string,
 }
 
 func (f *fakeEngine) Pull(_ context.Context, image string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.pulls = append(f.pulls, image)
 	return nil
 }
 
 func (f *fakeEngine) Swap(_ context.Context, _, service, image string, _ map[string]string) (swapResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.swaps = append(f.swaps, service+"="+image)
+	if f.images == nil {
+		f.images = map[string]string{}
+	}
+	f.images[service] = imageTag(image)
+	f.running = imageTag(image)
 	return swapResult{NewID: service + "-new", PreviousID: service + "-old", PreviousName: service}, nil
 }
 
 func (f *fakeEngine) WaitRunning(_ context.Context, id string, _ bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.failWaitFor != "" && id == f.failWaitFor {
 		return errors.New("unhealthy")
 	}
@@ -57,26 +75,74 @@ func (f *fakeEngine) WaitRunning(_ context.Context, id string, _ bool) error {
 }
 
 func (f *fakeEngine) Restore(_ context.Context, result swapResult) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.restored = append(f.restored, result.PreviousID)
 	return nil
 }
 
 func (f *fakeEngine) DiscardPrevious(_ context.Context, result swapResult) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.removed = append(f.removed, result.PreviousID)
 	return nil
 }
 
+func (f *fakeEngine) StartUpgraderReplace(_ context.Context, _, image, _ string) error {
+	f.mu.Lock()
+	f.replaceImage = image
+	done := f.replaceDone
+	f.mu.Unlock()
+	if done != nil {
+		close(done)
+	}
+	return nil
+}
+
+func (f *fakeEngine) CleanupLeftovers(_ context.Context, _ string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.cleanupCalls++
+	return nil
+}
+
 func (f *fakeEngine) PruneOldImages(_ context.Context, repositories, keepRefs []string) (int, error) {
+	f.mu.Lock()
 	f.pruneCalls++
 	f.prunedRepos = append([]string{}, repositories...)
 	f.prunedKeep = append([]string{}, keepRefs...)
-	if f.pruneErr != nil {
-		return 0, f.pruneErr
+	err := f.pruneErr
+	removed := f.pruneRemoved
+	done := f.pruneDone
+	f.mu.Unlock()
+	if err != nil {
+		return 0, err
 	}
-	if f.pruneDone != nil {
-		close(f.pruneDone)
+	if done != nil {
+		close(done)
 	}
-	return f.pruneRemoved, nil
+	return removed, nil
+}
+
+func (f *fakeEngine) snapshot() fakeEngine {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return fakeEngine{
+		running:      f.running,
+		images:       f.images,
+		pulls:        append([]string{}, f.pulls...),
+		swaps:        append([]string{}, f.swaps...),
+		failWaitFor:  f.failWaitFor,
+		restored:     append([]string{}, f.restored...),
+		removed:      append([]string{}, f.removed...),
+		pruneCalls:   f.pruneCalls,
+		pruneRemoved: f.pruneRemoved,
+		pruneErr:     f.pruneErr,
+		prunedRepos:  append([]string{}, f.prunedRepos...),
+		prunedKeep:   append([]string{}, f.prunedKeep...),
+		replaceImage: f.replaceImage,
+		cleanupCalls: f.cleanupCalls,
+	}
 }
 
 func TestInstallRestoresBothServicesWhenMetaHomeStaysUnhealthy(t *testing.T) {
@@ -144,12 +210,16 @@ func TestBeginRejectsASecondInstallAndATagOnlyOneRepositoryHas(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("already-running install did not remove older local images")
 	}
-	if !sameRefs(engine.prunedKeep, []string{
+	got := engine.snapshot()
+	if !sameRefs(got.prunedKeep, []string{
 		"example.azurecr.io/meta-home:4",
 		"example.azurecr.io/meta-home-alexaproxy:4",
 		"example.azurecr.io/meta-home-upgrader:4",
 	}) {
-		t.Fatalf("keep = %v", engine.prunedKeep)
+		t.Fatalf("keep = %v", got.prunedKeep)
+	}
+	if got.cleanupCalls == 0 {
+		t.Fatal("already-running install did not clean leftover containers")
 	}
 }
 
@@ -195,6 +265,109 @@ func TestInstallRemovesOlderLocalImagesAfterTheNewBuildIsHealthy(t *testing.T) {
 	}
 	if !sameRefs(engine.prunedRepos, wantRepos) {
 		t.Fatalf("repos = %v", engine.prunedRepos)
+	}
+	if engine.replaceImage != "" {
+		t.Fatalf("upgrader replace started without a published updater tag: %s", engine.replaceImage)
+	}
+}
+
+func TestInstallStartsUpgraderReplaceWhenTheMatchingUpdaterTagExists(t *testing.T) {
+	engine := &fakeEngine{
+		images: map[string]string{serviceHome: "4", serviceAlexa: "4", serviceUpgrader: "3"},
+	}
+	dir := t.TempDir()
+	envFile := filepath.Join(dir, ".env")
+	if err := os.WriteFile(envFile, []byte("META_HOME_VERSION=4\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/oauth2/token" {
+			_ = json.NewEncoder(w).Encode(map[string]string{"token": "registry-token"})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"tags": []map[string]string{{"name": "9", "createdTime": "2026-12-16T19:00:00Z"}}})
+	}))
+	defer server.Close()
+	parsed, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := newRegistry(parsed.Hostname(), "user", "secret", registryAPIACR)
+	reg.baseURL = server.URL
+	client := server.Client()
+	client.CheckRedirect = reg.client.CheckRedirect
+	reg.client = client
+	deploy := &deployer{
+		project: "meta-home",
+		login:   "example.azurecr.io",
+		envFile: envFile,
+		engine:  engine,
+		reg:     reg,
+	}
+	message, err := deploy.install(context.Background(), "9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if message != "Build 9 is running. The updater is moving to that build." {
+		t.Fatalf("message = %q", message)
+	}
+	if engine.replaceImage != "example.azurecr.io/meta-home-upgrader:9" {
+		t.Fatalf("replace image = %q", engine.replaceImage)
+	}
+	if !strings.Contains(strings.Join(engine.pulls, "\n"), "example.azurecr.io/meta-home-upgrader:9") {
+		t.Fatalf("pulls = %v", engine.pulls)
+	}
+	text, _ := os.ReadFile(envFile)
+	if strings.Contains(string(text), "META_HOME_UPGRADER_IMAGE_REF=") {
+		t.Fatalf("upgrader ref was recorded before the updater replacement finished:\n%s", text)
+	}
+}
+
+func TestAlreadyCurrentInstallCatchesTheUpdaterUp(t *testing.T) {
+	engine := &fakeEngine{
+		images:      map[string]string{serviceHome: "9", serviceAlexa: "9", serviceUpgrader: "3"},
+		pruneDone:   make(chan struct{}),
+		replaceDone: make(chan struct{}),
+	}
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/oauth2/token" {
+			_ = json.NewEncoder(w).Encode(map[string]string{"token": "registry-token"})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"tags": []map[string]string{{"name": "9", "createdTime": "2026-12-16T19:00:00Z"}}})
+	}))
+	defer server.Close()
+	parsed, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := newRegistry(parsed.Hostname(), "user", "secret", registryAPIACR)
+	reg.baseURL = server.URL
+	client := server.Client()
+	client.CheckRedirect = reg.client.CheckRedirect
+	reg.client = client
+	deploy := &deployer{
+		project: "meta-home",
+		login:   "example.azurecr.io",
+		engine:  engine,
+		reg:     reg,
+		job:     job{Status: "idle"},
+	}
+	if _, status, err := deploy.begin(context.Background(), "9"); err != nil || status != "already" {
+		t.Fatalf("status=%s err=%v", status, err)
+	}
+	select {
+	case <-engine.pruneDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("already-running install did not finish cleanup")
+	}
+	select {
+	case <-engine.replaceDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("already-running install did not start the updater replacement")
+	}
+	if got := engine.snapshot(); got.replaceImage != "example.azurecr.io/meta-home-upgrader:9" {
+		t.Fatalf("replace image = %q", got.replaceImage)
 	}
 }
 

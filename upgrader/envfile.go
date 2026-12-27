@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func updateEnvFile(path, login, appRepo, alexaRepo, version string) error {
+func updateEnvFile(path, login, appRepo, alexaRepo, upgraderRepo, version string) error {
 	info, err := os.Stat(path)
 	if err != nil {
 		return fmt.Errorf("deployment environment file is missing")
@@ -37,6 +37,9 @@ func updateEnvFile(path, login, appRepo, alexaRepo, version string) error {
 		values["META_HOME_IMAGE_REF"] = login + "/" + appRepo + ":" + version
 		values["ALEXA_PROXY_IMAGE_REF"] = login + "/" + alexaRepo + ":" + version
 	}
+	if login != "" && upgraderRepo != "" {
+		values["META_HOME_UPGRADER_IMAGE_REF"] = login + "/" + upgraderRepo + ":" + version
+	}
 	found := map[string]bool{}
 	changed := false
 	for i, line := range lines {
@@ -52,14 +55,17 @@ func updateEnvFile(path, login, appRepo, alexaRepo, version string) error {
 		if strings.Contains(line, "$") {
 			continue
 		}
-		if key == "META_HOME_IMAGE_REF" || key == "ALEXA_PROXY_IMAGE_REF" {
+		if key == "META_HOME_IMAGE_REF" || key == "ALEXA_PROXY_IMAGE_REF" || key == "META_HOME_UPGRADER_IMAGE_REF" {
 			current := envValue(line)
 			prefix := login + "/"
 			repo := appRepo + ":"
 			if key == "ALEXA_PROXY_IMAGE_REF" {
 				repo = alexaRepo + ":"
 			}
-			if login == "" || !strings.HasPrefix(current, prefix+repo) {
+			if key == "META_HOME_UPGRADER_IMAGE_REF" {
+				repo = upgraderRepo + ":"
+			}
+			if login == "" || repo == ":" || !strings.HasPrefix(current, prefix+repo) {
 				continue
 			}
 		}

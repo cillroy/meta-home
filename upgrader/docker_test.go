@@ -28,6 +28,12 @@ func TestSplitImageAllowsOnlyNumberedMetaHomeRepositories(t *testing.T) {
 	if _, _, ok := splitImage("example.azurecr.io/meta-home-alexaproxy:41"); !ok {
 		t.Fatal("expected numbered alexaproxy image")
 	}
+	if _, _, ok := splitImage("example.azurecr.io/meta-home-upgrader:41"); !ok {
+		t.Fatal("expected numbered upgrader image")
+	}
+	if imageAllowedForService("example.azurecr.io", "meta-home", "example.azurecr.io/meta-home-upgrader:41") {
+		t.Fatal("upgrader image must not install as meta-home")
+	}
 }
 
 type fakeBox struct {

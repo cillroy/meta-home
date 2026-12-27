@@ -312,7 +312,8 @@ Responsibilities:
 - list numeric build tags published for both `meta-home` and `meta-home-alexaproxy`;
 - pull and recreate those two services when the administrator asks, or when `/admin` settings have automatic updates turned on and a newer shared build is published;
 - restore the previous containers if Meta Home does not become healthy;
-- remove older local image tags for Meta Home, alexaproxy, and itself, leaving the tags the running containers use;
+- after Meta Home is healthy, replace itself with the matching `meta-home-upgrader` tag when that tag is published;
+- remove leftover previous/helper containers and older local image tags for Meta Home, alexaproxy, and itself, leaving the tags the running containers use;
 - record the installed build in the host's private environment file.
 
 Rules:
@@ -599,6 +600,10 @@ recreate those two containers
 health validation
      |
 record the build in the private environment file
+     |
+replace the upgrader with the same published build
+     |
+remove leftover containers and older local images
 ```
 
 The host-side path remains:

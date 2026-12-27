@@ -172,10 +172,27 @@ func splitImage(image string) (string, string, bool) {
 	if _, ok := numericTag(tag); !ok {
 		return "", "", false
 	}
-	if !strings.HasSuffix(name, "/meta-home") && !strings.HasSuffix(name, "/meta-home-alexaproxy") {
+	if !strings.HasSuffix(name, "/meta-home") && !strings.HasSuffix(name, "/meta-home-alexaproxy") && !strings.HasSuffix(name, "/meta-home-upgrader") {
 		return "", "", false
 	}
 	return name, tag, true
+}
+
+func imageAllowedForService(login, service, image string) bool {
+	name, _, ok := imageAllowed(login, image)
+	if !ok {
+		return false
+	}
+	switch service {
+	case serviceHome:
+		return strings.HasSuffix(name, "/meta-home")
+	case serviceAlexa:
+		return strings.HasSuffix(name, "/meta-home-alexaproxy")
+	case serviceUpgrader:
+		return strings.HasSuffix(name, "/meta-home-upgrader")
+	default:
+		return false
+	}
 }
 
 func registryAuth(username, password, login string) string {
@@ -188,7 +205,7 @@ func registryAuth(username, password, login string) string {
 }
 
 func (c *dockerClient) Swap(ctx context.Context, project, service, image string, env map[string]string) (swapResult, error) {
-	if _, _, ok := imageAllowed(c.login, image); !ok {
+	if !imageAllowedForService(c.login, service, image) {
 		return swapResult{}, fmt.Errorf("refusing to install an unexpected image")
 	}
 	active, previous, err := c.find(ctx, project, service)

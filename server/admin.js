@@ -1116,6 +1116,7 @@
     polling = true;
     const started = Date.now();
     const waiting = `Installing build ${target}. This page will reload when it is ready.`;
+    let sawTarget = false;
     const tick = async () => {
       try {
         const response = await fetch("/v1/admin/releases", { cache: "no-store" });
@@ -1130,11 +1131,18 @@
           return;
         }
         if (String(body.currentVersion || "") === target) {
+          if (!sawTarget) {
+            sawTarget = true;
+            setRelease(`Build ${target} is ready. Finishing the updater…`);
+            window.setTimeout(tick, 2000);
+            return;
+          }
           polling = false;
           setRelease(`Build ${target} is ready. Reloading…`);
           window.location.reload();
           return;
         }
+        sawTarget = false;
         if (job.status !== "installing") {
           polling = false;
           busy = false;
