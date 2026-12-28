@@ -44,6 +44,7 @@ Evidence for checked items is summarized in [Evidence Log](#evidence-log) at the
 - [ ] Android displays online Echo speakers, allows selection, and retains the selection after refresh.
 - [ ] The Android home screen groups enabled actions by device, See all can pin, reorder, run, and reset that view, and voice still matches unpinned enabled actions.
 - [ ] The Android home screen lists commands and pinned commands above recent commands. Jump controls move to Commands or Recent commands. Scrolling shrinks the header, jump bar, and command rows. Commands and recent commands show icons. A glasses or typed command appears as the newest recent entry, the screen scrolls that list into view, and the command text is not shown as a floating overlay.
+- [ ] The glasses section sits above Commands on the home screen and disappears as the home list is scrolled down. Scrolling back to the top shows the glasses section again.
 - [ ] Android targets the selected Echo and handles stale/offline selections without reporting success.
 - [x] `POST /v1/actions/execute` accepts a valid allow-listed action.
 - [ ] Invalid schema fails without provider execution.

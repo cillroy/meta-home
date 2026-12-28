@@ -604,7 +604,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun jumpToCommands() {
-        binding.contentScroll.smoothScrollTo(0, 0)
+        binding.contentScroll.post {
+            binding.contentScroll.smoothScrollTo(
+                0,
+                offsetTop(binding.commandsSection, binding.contentScroll.getChildAt(0)),
+            )
+        }
     }
 
     private fun sendTypedPhrase() {
