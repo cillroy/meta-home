@@ -1511,6 +1511,8 @@
   const emptyFilter = document.getElementById("diagnostics-filter-empty");
   const refreshButton = document.getElementById("refresh-diagnostics");
   const copyButton = document.getElementById("copy-diagnostics");
+  const toast = document.getElementById("admin-toast");
+  const toastText = document.getElementById("admin-toast-text");
   const clearButton = document.getElementById("clear-diagnostics-filters");
   const filterInput = document.getElementById("diagnostics-filter");
   const fromInput = document.getElementById("diagnostics-from");
@@ -1526,7 +1528,8 @@
     createColumnFilter("outcome", "Outcome", (event) => event.outcome || "", true),
     createColumnFilter("error", "Provider error", (event) => event.providerError || "", true),
   ];
-  if (!list || !tableWrap || !table || !status || !emptyFilter || !refreshButton || !copyButton || !clearButton || !filterInput || !fromInput || !toInput || !activeFilters || !presetGroup || columnFilters.some((filter) => !filter)) return;
+  if (!list || !tableWrap || !table || !status || !emptyFilter || !refreshButton || !copyButton || !clearButton || !filterInput || !fromInput || !toInput || !activeFilters || !presetGroup || !toast || !toastText || columnFilters.some((filter) => !filter)) return;
+  let toastTimer = 0;
 
   const sortButtons = [...table.querySelectorAll("th button[data-sort]")];
   const presetButtons = [...presetGroup.querySelectorAll("button[data-range]")];
@@ -1540,6 +1543,17 @@
     status.textContent = message;
     if (tone) status.dataset.tone = tone;
     else delete status.dataset.tone;
+  }
+
+  function showToast(message, tone) {
+    toastText.textContent = message;
+    if (tone) toast.dataset.tone = tone;
+    else delete toast.dataset.tone;
+    toast.hidden = false;
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toast.hidden = true;
+    }, 2800);
   }
 
   function eventValue(event, key) {
@@ -2031,11 +2045,11 @@
         throw new Error("Copy is unavailable in this browser.");
       }
       await navigator.clipboard.writeText(text);
-      if (events.length === 0) setStatus("Copied provider diagnostics.");
-      else if (events.length === latestEvents.length) setStatus("Copied provider diagnostics.");
-      else setStatus(`Copied ${events.length} matching provider call${events.length === 1 ? "" : "s"}.`);
+      if (events.length === 0) showToast("Copied provider diagnostics.");
+      else if (events.length === latestEvents.length) showToast("Copied provider diagnostics.");
+      else showToast(`Copied ${events.length} matching provider call${events.length === 1 ? "" : "s"}.`);
     } catch (error) {
-      setStatus(error.message || "Could not copy provider diagnostics.", "alert");
+      showToast(error.message || "Could not copy provider diagnostics.", "alert");
     }
   }
 

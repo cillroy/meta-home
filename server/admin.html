@@ -506,9 +506,34 @@
       color: var(--canvas);
     }
     .tabs button[aria-selected="true"]:hover { background: var(--ink); }
-    #settings-panel { display: grid; gap: 1rem; margin-top: 1.15rem; }
+    .admin-section,
+    #settings-panel,
+    #builder-panel,
+    #json-panel {
+      display: grid;
+      gap: 1rem;
+      width: 100%;
+      min-width: 0;
+      margin-top: 1.15rem;
+    }
+    .admin-section > .panel,
+    #settings-panel > .panel,
+    #builder-panel > .panel,
+    #json-panel > .panel {
+      width: 100%;
+      min-width: 0;
+    }
+    .section-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 0.75rem 1rem;
+    }
+    .section-heading h1 { margin-bottom: 0.15rem; }
     .server > h2 { margin-bottom: 0.85rem; }
-    #settings-panel h1 { margin-bottom: 0.15rem; }
+    #settings-panel h1,
+    #json-panel h1 { margin-bottom: 0.15rem; }
     .theme-choice { margin: 0; }
     .theme-choice button[aria-checked="true"],
     .theme-choice button[aria-checked="true"]:hover {
@@ -580,7 +605,8 @@
     .operation-head { display: flex; align-items: flex-start; gap: 0.55rem; }
     .operation-head .icon { margin-top: 0.15rem; }
     .hint { margin: 0.4rem 0 0; font-size: 0.86rem; font-weight: 400; }
-    #json-panel label { margin-top: 0.85rem; }
+    #json-panel .panel > label { margin-top: 0; }
+    #json-panel .hint { margin-top: 0.7rem; }
     code { overflow-wrap: anywhere; }
     .server { padding: 1.15rem 1.25rem 1.2rem; }
     .server-grid {
@@ -592,6 +618,37 @@
     #provider-diagnostics { grid-column: 1 / -1; min-width: 0; }
     .server-grid > * { min-width: 0; }
     .diag-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: flex-end; }
+    .diag-table-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.55rem 0.75rem;
+      margin-top: 0.85rem;
+    }
+    .diag-table-bar #diagnostics-status { margin: 0; }
+    .diag-table-bar #copy-diagnostics { margin-left: auto; }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 1.5rem;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      max-width: min(28rem, calc(100vw - 2rem));
+      padding: 0.8rem 1.05rem;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel-solid);
+      box-shadow: var(--shadow);
+      color: var(--ink);
+      font-weight: 500;
+      transform: translateX(-50%);
+    }
+    .toast[data-tone="alert"] { color: var(--error); }
+    .toast .icon { color: var(--accent); }
+    .toast[data-tone="alert"] .icon { color: var(--error); }
     .diag-toolbar {
       display: grid;
       grid-template-columns: minmax(12rem, 1.4fr) minmax(10.5rem, 1fr) minmax(10.5rem, 1fr) auto;
@@ -754,7 +811,7 @@
       background: var(--inset);
     }
     .diag-table-wrap {
-      margin-top: 0.85rem;
+      margin-top: 0.55rem;
       overflow: auto;
       overscroll-behavior: contain;
       max-width: 100%;
@@ -878,10 +935,10 @@
     #auto-update-status { margin-top: 0.4rem; }
     .catalog-bar {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      margin-top: 0.4rem;
+      margin-top: 0;
     }
     .catalog-bar .device-filter {
       flex: 1 1 16rem;
@@ -892,8 +949,9 @@
       height: auto;
       margin: 0;
     }
-    .catalog-note { max-width: 46rem; margin-top: 0.85rem; }
+    .catalog-note { max-width: none; margin-top: 0.85rem; }
     #builder-panel .notice { margin-top: 0.85rem; }
+    #builder-panel .panel .catalog-bar { margin-top: 0; }
     .sheet {
       display: grid;
       grid-template-columns: minmax(7rem, 1.25fr) minmax(7rem, 1.25fr) minmax(6.2rem, 0.9fr) repeat(8, auto);
@@ -1087,14 +1145,14 @@
       .diag-filter-menu { max-width: 100%; }
       .diag-table-wrap { max-height: 24rem; }
       .build-line { font-size: 1.2rem; }
+      .section-heading { align-items: flex-start; }
       .catalog-bar {
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
         align-items: center;
         gap: 0.75rem;
+        margin-top: 0;
       }
-      .catalog-bar > div { display: contents; }
-      .catalog-bar h1 { grid-column: 1 / -1; }
       #device-count { margin: 0; white-space: nowrap; }
       .catalog-bar .device-filter {
         flex: none;
@@ -1162,7 +1220,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; }
-      .toolbar, .panel, .tabs, .install-modal { backdrop-filter: none; }
+      .toolbar, .panel, .tabs, .install-modal, .toast { backdrop-filter: none; }
       .install-spin { animation: none; }
     }
 </style>
@@ -1250,7 +1308,7 @@
       </span>
     </p>
 
-    <section id="settings-panel" hidden>
+    <section id="settings-panel" class="admin-section" hidden>
       <h1>
         <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-settings"></use></svg>
         Settings
@@ -1357,10 +1415,6 @@
               <p class="hint">Recent Alexa command and history results. Each row shows the Cloudflare client ID that sent the command. These rows stay after a server update when host logs are mounted. Command text, replies, serials, and the unlock voice code stay off this table.</p>
             </div>
             <div class="diag-actions">
-              <button id="copy-diagnostics" class="text-button" type="button">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-copy"></use></svg>
-                Copy
-              </button>
               <button id="refresh-diagnostics" class="text-button" type="button">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-refresh"></use></svg>
                 Refresh
@@ -1488,8 +1542,14 @@
           </div>
           <div id="diagnostics-active-filters" class="diag-active-filters" hidden></div>
           <p class="hint diag-filter-note">Click a value to select one, use the checkboxes to select more than one, type a partial match or <code>*</code> and <code>?</code> wildcards, or clear one filter or every filter.</p>
-          <p id="diagnostics-status" class="hint" role="status">No provider calls recorded yet.</p>
           <p id="diagnostics-filter-empty" class="hint" hidden>No logs match these filters.</p>
+          <div class="diag-table-bar">
+            <p id="diagnostics-status" class="hint" role="status">No provider calls recorded yet.</p>
+            <button id="copy-diagnostics" class="text-button" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-copy"></use></svg>
+              Copy
+            </button>
+          </div>
           <div id="diagnostics-table-wrap" class="diag-table-wrap" hidden>
             <table id="diagnostics-table" class="diag-table">
               <caption>Recent provider diagnostics</caption>
@@ -1537,64 +1597,78 @@
         </div>
       </div>
 
-      <section id="builder-panel" aria-label="Visual action builder">
-        <div class="catalog-bar">
-          <div class="catalog-heading">
+      <section id="builder-panel" class="admin-section" aria-label="Visual action builder">
+        <div class="section-heading">
+          <div>
             <h1 id="device-rail-title">
               <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-home"></use></svg>
               Manage home actions
             </h1>
             <p id="device-count" class="hint">None yet</p>
           </div>
-          <label id="device-filter-wrap" class="device-filter">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
-            <input id="device-filter" type="search" placeholder="Find a device" aria-label="Find a device" autocomplete="off" spellcheck="false">
-          </label>
-          <button id="add-device" type="button">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
-            Add device
-          </button>
         </div>
-        <p class="hint catalog-note">Edit each device in the row. Phrases open under it for the commands that are turned on. Lock, unlock, open, and close stay off until you include them, and the glasses must hear yes. Actions this table cannot group stay in Advanced JSON.</p>
-        <p class="notice">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-info"></use></svg>
-          <span><strong>Status checks aren’t available yet.</strong> Alexa can run a saved command, and Meta Home cannot report the device’s state back through the glasses.</span>
-        </p>
-        <p id="device-filter-empty" class="hint" hidden>No devices match that search.</p>
-        <div id="no-devices" class="empty-state">
-          <p class="empty-title">No devices yet.</p>
-          <p class="hint">Add a light, switch, lock, or opener. Its name, Alexa name, and commands are edited in the table.</p>
-        </div>
-        <div id="device-table" class="sheet" hidden>
-          <div class="sheet-head" aria-hidden="true">
-            <span>Spoken name</span>
-            <span>Alexa name</span>
-            <span>Echo</span>
-            <span class="head-check" title="On"><svg class="icon" viewBox="0 0 24 24"><use href="#i-power"></use></svg>On</span>
-            <span class="head-check" title="Off"><svg class="icon" viewBox="0 0 24 24"><use href="#i-moon"></use></svg>Off</span>
-            <span class="head-check" title="Lock"><svg class="icon" viewBox="0 0 24 24"><use href="#i-lock"></use></svg>Lock</span>
-            <span class="head-check" title="Unlock"><svg class="icon" viewBox="0 0 24 24"><use href="#i-unlock"></use></svg>Unlock</span>
-            <span class="head-check" title="Open"><svg class="icon" viewBox="0 0 24 24"><use href="#i-door-open"></use></svg>Open</span>
-            <span class="head-check" title="Close"><svg class="icon" viewBox="0 0 24 24"><use href="#i-door"></use></svg>Close</span>
-            <span class="head-check" title="Phrases"><svg class="icon" viewBox="0 0 24 24"><use href="#i-phrases"></use></svg>Phrases</span>
-            <span class="head-check" title="Delete"><svg class="icon" viewBox="0 0 24 24"><use href="#i-trash"></use></svg>Delete</span>
+        <div class="panel">
+          <div class="catalog-bar">
+            <label id="device-filter-wrap" class="device-filter">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
+              <input id="device-filter" type="search" placeholder="Find a device" aria-label="Find a device" autocomplete="off" spellcheck="false">
+            </label>
+            <button id="add-device" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+              Add device
+            </button>
           </div>
-          <div id="device-rows" role="list" aria-label="Devices"></div>
+          <p class="hint catalog-note">Edit each device in the row. Phrases open under it for the commands that are turned on. Lock, unlock, open, and close stay off until you include them, and the glasses must hear yes. Actions this table cannot group stay in Advanced JSON.</p>
+          <p class="notice">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-info"></use></svg>
+            <span><strong>Status checks aren’t available yet.</strong> Alexa can run a saved command, and Meta Home cannot report the device’s state back through the glasses.</span>
+          </p>
+          <p id="device-filter-empty" class="hint" hidden>No devices match that search.</p>
+          <div id="no-devices" class="empty-state">
+            <p class="empty-title">No devices yet.</p>
+            <p class="hint">Add a light, switch, lock, or opener. Its name, Alexa name, and commands are edited in the table.</p>
+          </div>
+          <div id="device-table" class="sheet" hidden>
+            <div class="sheet-head" aria-hidden="true">
+              <span>Spoken name</span>
+              <span>Alexa name</span>
+              <span>Echo</span>
+              <span class="head-check" title="On"><svg class="icon" viewBox="0 0 24 24"><use href="#i-power"></use></svg>On</span>
+              <span class="head-check" title="Off"><svg class="icon" viewBox="0 0 24 24"><use href="#i-moon"></use></svg>Off</span>
+              <span class="head-check" title="Lock"><svg class="icon" viewBox="0 0 24 24"><use href="#i-lock"></use></svg>Lock</span>
+              <span class="head-check" title="Unlock"><svg class="icon" viewBox="0 0 24 24"><use href="#i-unlock"></use></svg>Unlock</span>
+              <span class="head-check" title="Open"><svg class="icon" viewBox="0 0 24 24"><use href="#i-door-open"></use></svg>Open</span>
+              <span class="head-check" title="Close"><svg class="icon" viewBox="0 0 24 24"><use href="#i-door"></use></svg>Close</span>
+              <span class="head-check" title="Phrases"><svg class="icon" viewBox="0 0 24 24"><use href="#i-phrases"></use></svg>Phrases</span>
+              <span class="head-check" title="Delete"><svg class="icon" viewBox="0 0 24 24"><use href="#i-trash"></use></svg>Delete</span>
+            </div>
+            <div id="device-rows" role="list" aria-label="Devices"></div>
+          </div>
         </div>
       </section>
 
-      <section id="json-panel" hidden aria-label="Advanced JSON editor">
-        <label for="catalog">
-          <span class="field-label">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-braces"></use></svg>
-            Complete action catalog
-          </span>
-        </label>
-        <textarea id="catalog" spellcheck="false" autocapitalize="off"></textarea>
-        <p class="hint">Advanced edits are validated by the server before they are saved. Provider targets remain private to Meta Home.</p>
+      <section id="json-panel" class="admin-section" hidden aria-label="Advanced JSON editor">
+        <h1>
+          <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-braces"></use></svg>
+          Advanced JSON
+        </h1>
+        <div class="panel">
+          <label for="catalog">
+            <span class="field-label">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-braces"></use></svg>
+              Complete action catalog
+            </span>
+          </label>
+          <textarea id="catalog" spellcheck="false" autocapitalize="off"></textarea>
+          <p class="hint">Advanced edits are validated by the server before they are saved. Provider targets remain private to Meta Home.</p>
+        </div>
       </section>
     </section>
   </main>
+  <div id="admin-toast" class="toast" role="status" aria-live="polite" hidden>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
+    <span id="admin-toast-text"></span>
+  </div>
   <div id="install-modal" class="install-modal" hidden>
     <div id="install-card" class="install-card" role="dialog" aria-modal="true" aria-labelledby="install-modal-title" aria-describedby="install-modal-note" tabindex="-1">
       <div class="install-spin" aria-hidden="true"></div>

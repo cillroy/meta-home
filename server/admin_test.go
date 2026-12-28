@@ -101,6 +101,8 @@ func TestAdminCatalogRequiresAllowlistedCloudflareIdentity(t *testing.T) {
 		!strings.Contains(pageRec.Body.String(), `id="clear-diagnostics-filters"`) ||
 		!strings.Contains(pageRec.Body.String(), `data-sort="at"`) ||
 		!strings.Contains(pageRec.Body.String(), `id="copy-diagnostics"`) ||
+		!strings.Contains(pageRec.Body.String(), `id="admin-toast"`) ||
+		!strings.Contains(pageRec.Body.String(), `class="diag-table-bar"`) ||
 		!strings.Contains(pageRec.Body.String(), "Cloudflare client ID") ||
 		strings.Contains(pageRec.Body.String(), "{{META_HOME_VERSION}}") ||
 		!strings.Contains(pageRec.Body.String(), "Visual builder") ||
@@ -390,6 +392,8 @@ func TestAdminCanSaveUnlockVoiceCodeWithoutReturningIt(t *testing.T) {
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "1357") ||
 		!strings.Contains(rec.Body.String(), `savedMask = "****"`) ||
 		!strings.Contains(rec.Body.String(), `copy-diagnostics`) ||
+		!strings.Contains(rec.Body.String(), `admin-toast`) ||
+		!strings.Contains(rec.Body.String(), `showToast`) ||
 		!strings.Contains(rec.Body.String(), `diagnostics-filter`) ||
 		!strings.Contains(rec.Body.String(), `diagnostics-from`) ||
 		!strings.Contains(rec.Body.String(), `diagnostics-presets`) ||
