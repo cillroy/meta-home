@@ -87,7 +87,9 @@
         <item name="android:insetRight">0dp</item>
         <item name="android:minWidth">48dp</item>
         <item name="android:minHeight">48dp</item>
+        <item name="android:gravity">center</item>
         <item name="iconPadding">0dp</item>
+        <item name="iconGravity">textStart</item>
         <item name="iconSize">22dp</item>
         <item name="backgroundTint">@color/surface_container_high</item>
         <item name="iconTint">@color/on_surface</item>
