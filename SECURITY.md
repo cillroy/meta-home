@@ -254,7 +254,7 @@ Requirements:
 
 - restrict who may publish images (or rebuild only from a trusted checkout for build-yourself mode);
 - publish or build traceable/versioned images;
-- keep previous known-good versions for rollback;
+- keep the last 10 published numeric ACR builds for rollback, including the newest published build;
 - retain CI build evidence/checksums when a registry publish path is used;
 - test images on applicable host architectures before claiming compatibility;
 - review dependency/container vulnerabilities using an approved tool before broader use.

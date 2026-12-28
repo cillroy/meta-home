@@ -476,6 +476,8 @@ meta-home-alexaproxy:<version>
 meta-home-upgrader:<version>
 ```
 
+After a successful publish, each of those repositories keeps only the last 10 numeric build tags, counting the build just published. Older numeric tags and unreferenced child manifests from those builds are deleted.
+
 ### Pipeline artifacts
 
 Expected logical artifact groups:

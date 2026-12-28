@@ -197,6 +197,7 @@ Rules:
 - Do not bake registry credentials into container images.
 - Do not expose registry credentials in logs or pipeline artifacts.
 - Use versioned/immutable deployment references rather than relying solely on `latest`.
+- After a successful ACR publish of Meta Home images, keep only the last 10 numeric build tags in `meta-home`, `meta-home-alexaproxy`, and `meta-home-upgrader`, counting the build just published.
 
 The operator's private Azure Container Registry remains a supported production example. Its identifiers and operator checklist live in `docs/ACR_SETUP.md`. Other operators may use GHCR, Docker Hub, or another private registry without changing application code.
 

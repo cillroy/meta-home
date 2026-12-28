@@ -116,8 +116,9 @@ SKU: Basic
 - [ ] Confirm anonymous pull is disabled.
 - [ ] Confirm ACR admin account is disabled.
 - [ ] Verify missing ACR pipeline variables fail early with a clear error.
-- [ ] Configure correct ABAC-compatible repository publication permissions.
+- [ ] Configure correct ABAC-compatible repository publication permissions, including delete permission for post-publish retention.
 - [ ] Publish versioned Meta Home multi-platform image.
+- [ ] After ACR publication, keep only the last 10 numeric build tags in each Meta Home repository, counting the build just published.
 - [ ] Publish versioned alexaproxy multi-platform image when implemented.
 - [ ] Verify published manifest includes `linux/amd64`.
 - [ ] Verify published manifest includes `linux/arm64`.
@@ -264,7 +265,7 @@ Meta documents DAT Speech and voice invocation as development/Beta-only; do not 
 - [ ] Define version convention.
 - [ ] Publish versioned private ACR images.
 - [ ] Avoid `latest` as the only deployment reference.
-- [ ] Retain enough prior versions for rollback.
+- [ ] Retain the last 10 published numeric ACR builds for rollback, including the newest build.
 - [ ] Record deployed version.
 - [ ] Test rollback to last known-good version.
 - [ ] Verify `/v1/health` after rollback.

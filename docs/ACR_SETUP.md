@@ -58,6 +58,7 @@ Target authorization model:
 ```text
 CI publishing identity
     -> repository write/publish permission
+    -> repository delete permission for post-publish retention
 
 Windows Docker Desktop runtime
     -> repository read/pull permission
@@ -67,7 +68,7 @@ Raspberry Pi runtime
 ```
 
 - [ ] Identify the CI publishing identity.
-- [ ] Assign the appropriate ABAC-compatible repository writer/publishing role.
+- [ ] Assign `Container Registry Repository Contributor` (or equivalent ABAC-compatible publish and delete permission) on `meta-home`, `meta-home-alexaproxy`, and `meta-home-upgrader`. Writer/publish permission alone cannot delete older tags.
 - [ ] Add catalog/list permissions only if required by the pipeline's actual operations.
 - [ ] Configure Windows runtime pull/read permission.
 - [ ] Configure Raspberry Pi runtime pull/read permission.
@@ -94,7 +95,7 @@ myregistry.azurecr.io/meta-home-alexaproxy:<version>
 
 - [ ] Establish the version/tag convention.
 - [ ] Do not depend exclusively on `latest`.
-- [ ] Retain enough prior versions for rollback.
+- [ ] After each successful publish, keep only the last 10 numeric build tags in each Meta Home repository, counting the build just published.
 - [ ] Record image digest where operationally useful.
 
 ## 8. Multi-Platform Publication
@@ -250,8 +251,8 @@ Then verify:
 Current architecture intentionally starts with ACR Basic.
 
 - [ ] Review ACR storage periodically.
-- [ ] Establish an old-image retention/cleanup policy before unused versions accumulate.
-- [ ] Preserve enough previous releases to support practical rollback.
+- [ ] Confirm the publish pipeline keeps only the last 10 numeric build tags, including the build just published.
+- [ ] Preserve those 10 releases for practical rollback.
 - [ ] Review Azure billing periodically for registry/storage/network charges.
 - [ ] Upgrade ACR tier only when an actual requirement justifies it.
 

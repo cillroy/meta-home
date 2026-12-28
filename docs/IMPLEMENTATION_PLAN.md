@@ -278,7 +278,7 @@ Before routine deployment:
 - [ ] Publish versioned image tags.
 - [ ] Record image digest where useful.
 - [ ] Avoid depending exclusively on `latest`.
-- [ ] Keep enough previous versions for practical rollback.
+- [ ] Keep the last 10 published numeric ACR builds for practical rollback, including the newest build.
 
 Rollback model:
 

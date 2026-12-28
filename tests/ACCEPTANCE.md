@@ -197,6 +197,7 @@ SKU: Basic
 - [x] No manually stored registry password is required when the configured secretless identity approach is used.
 - [x] Meta Home image push succeeds.
 - [x] alexaproxy image push succeeds when implemented.
+- [ ] After a successful ACR publish, each Meta Home repository keeps only the last 10 numeric build tags, counting the build just published.
 - [ ] Published Meta Home manifest/index includes `linux/amd64`.
 - [ ] Published Meta Home manifest/index includes `linux/arm64`.
 - [ ] Published alexaproxy manifest/index includes both platforms when implemented.
@@ -411,6 +412,7 @@ Only applicable after implemented:
 - [x] Deployment version can be identified from operations/health metadata as designed.
 - [x] Release does not depend solely on `latest`.
 - [ ] Known-good previous version is retained for rollback.
+- [ ] ACR retains the last 10 numeric builds for rollback, including the newest published build.
 
 ## 29. Rollback
 
