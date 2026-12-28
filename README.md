@@ -4,6 +4,8 @@
 
 Meta Home is a personal-use Android application and containerized home service for controlling existing Alexa-connected devices and routines from Meta AI glasses while keeping the phone in your pocket.
 
+The Android client is on [Google Play open testing](https://play.google.com/store/apps/details?id=com.cwhateverc.metahome).
+
 The intended interaction is simple:
 
 1. Start Meta Home from compatible Meta AI glasses.
@@ -196,7 +198,7 @@ Routine host deployment should use versioned ACR image references rather than tr
 ---
 
 
-The compiled Android app is **not** published as a binary in GitHub; testers install from Google Play internal testing.
+The compiled Android app is **not** published as a binary in GitHub; testers install from [Google Play open testing](https://play.google.com/store/apps/details?id=com.cwhateverc.metahome).
 
 ---
 
@@ -313,6 +315,8 @@ The health contract should eventually expose non-sensitive version/build informa
 
 ## Android Application
 
+Install from [Google Play open testing](https://play.google.com/store/apps/details?id=com.cwhateverc.metahome).
+
 Canonical application package:
 
 ```text
@@ -414,7 +418,7 @@ The README is the project navigation hub. Detailed requirements belong in the do
 
 ## Local builds
 
-Build artifacts stay on your machine. Do not commit APKs, AABs, or container tarballs (they are gitignored). The signed release app is distributed through Google Play internal testing.
+Build artifacts stay on your machine. Do not commit APKs, AABs, or container tarballs (they are gitignored). The signed release app is distributed through [Google Play open testing](https://play.google.com/store/apps/details?id=com.cwhateverc.metahome).
 
 ### Android debug APK
 
@@ -518,6 +522,7 @@ Do not advance through a phase gate merely because code compiles. Use `tests/ACC
 
 ## Primary External References
 
+- Meta Home on Google Play: https://play.google.com/store/apps/details?id=com.cwhateverc.metahome
 - Meta Wearables Developer documentation: https://wearables.developer.meta.com/
 - Meta Wearables MCP: https://mcp.developer.meta.com/wearables
 - alexaproxy upstream: https://github.com/akhilcacharya/alexaproxy
